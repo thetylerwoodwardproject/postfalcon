@@ -33,7 +33,7 @@ describe('admin access control', () => {
 
     const res = await client.get('/admin/activity');
     expect(res.status).toBe(200);
-    expect(res.text).toContain('Admin');
+    expect(res.text).toContain('<div id="root">');
   });
 
   it('404s the admin api (as json) for an anonymous caller', async () => {
@@ -150,20 +150,18 @@ describe('admin billing view', () => {
   });
 });
 
+// The React sidebar shows the Admin section from the bootstrap's isAdmin.
 describe('admin sidebar link', () => {
-  it('shows the Admin link to an admin', async () => {
+  it('tells the app an admin is an admin', async () => {
     const email = 'admin-link@example.com';
     const client = await signupAndLogin(email);
     await makeAdmin(email);
-    const res = await client.get('/settings');
-    expect(res.text).toContain('href="/admin/activity"');
+    expect((await client.get('/api/app/bootstrap')).body.user.isAdmin).toBe(true);
   });
 
-  it('hides it from everyone else', async () => {
+  it('and everyone else that they are not', async () => {
     const client = await signupAndLogin('no-admin-link@example.com');
-    const res = await client.get('/settings');
-    expect(res.status).toBe(200);
-    expect(res.text).not.toContain('href="/admin/activity"');
+    expect((await client.get('/api/app/bootstrap')).body.user.isAdmin).toBe(false);
   });
 });
 
@@ -325,10 +323,10 @@ describe('admin platform switches', () => {
       expect(off.body).toEqual({ id: 'mastodon', enabled: false });
 
       expect((await admin.get('/api/mastodon/connect').query({ instance: 'mastodon.social' })).status).toBe(404);
-      // The Accounts page's hand-built Mastodon block goes too, not just the generated ones.
-      const accountsPage = await admin.get('/accounts');
-      expect(accountsPage.text).not.toContain('id="connect-mastodon"');
-      expect(accountsPage.text).toContain('id="connect-bluesky"');
+      // The Accounts page's connect options drop it too.
+      const { enabledIds } = (await admin.get('/api/app/connect-options')).body;
+      expect(enabledIds).not.toContain('mastodon');
+      expect(enabledIds).toContain('bluesky');
       const landing = await request(app).get('/');
       expect(landing.text).not.toContain('Instagram, Mastodon, YouTube');
       expect(landing.text).toContain('Instagram, YouTube');
@@ -344,20 +342,20 @@ describe('admin platform switches', () => {
   it('keeps the shared Facebook connect for whichever of Facebook/Instagram is still on', async () => {
     const admin = await adminClient('admin-plat-ig@example.com');
     try {
+      const enabled = async () => (await admin.get('/api/app/connect-options')).body.enabledIds;
       await admin.post('/api/admin/platforms/instagram').send({ enabled: false });
-      let page = await admin.get('/accounts');
-      expect(page.text).toContain('Connect Facebook</a>');
-      expect(page.text).not.toContain('Connect Facebook / Instagram');
+      expect(await enabled()).toContain('facebook');
+      expect(await enabled()).not.toContain('instagram');
+      expect((await admin.get('/api/facebook/connect')).status).not.toBe(404);
 
       await admin.post('/api/admin/platforms/facebook').send({ enabled: false });
-      page = await admin.get('/accounts');
-      expect(page.text).not.toContain('id="connect-facebook"');
+      expect(await enabled()).not.toContain('facebook');
       expect((await admin.get('/api/facebook/connect')).status).toBe(404);
     } finally {
       await admin.post('/api/admin/platforms/instagram').send({ reset: true });
       await admin.post('/api/admin/platforms/facebook').send({ reset: true });
     }
-    expect((await admin.get('/accounts')).text).toContain('Connect Facebook / Instagram');
+    expect((await admin.get('/api/app/connect-options')).body.enabledIds).toEqual(expect.arrayContaining(['facebook', 'instagram']));
   });
 
   it('turns an unlisted platform on, and refuses to turn on one that is not built', async () => {
@@ -518,7 +516,7 @@ describe('admin instance settings', () => {
     const login = await request(app).get('/login');
     expect(login.text).toContain('<title>Log in - Acme Social</title>');
     expect(login.text).toContain('Log in to Acme Social');
-    expect((await admin.get('/dashboard')).text).toContain('<span>Acme Social</span>');
+    expect((await admin.get('/api/app/bootstrap')).body.siteName).toBe('Acme Social');
 
     const reset = await admin.post('/api/admin/settings').send({ site_name: null });
     expect(reset.body.siteName).toBe('Postfalcon');
@@ -1205,7 +1203,7 @@ describe('admin logo', () => {
     const login = await request(app).get('/login');
     expect(login.text).toContain(`<img class="site-brand-mark" src="${first.body.logoUrl}"`);
     expect(login.text).toContain(`<link rel="icon" href="${first.body.logoUrl}">`);
-    expect((await admin.get('/dashboard')).text).toContain(`<img class="sidebar-brand-mark" src="${first.body.logoUrl}"`);
+    expect((await admin.get('/api/app/bootstrap')).body.logoUrl).toBe(first.body.logoUrl);
 
     const second = await admin.post('/api/admin/settings/logo').attach('logo', await pngBytes('#0000ff'), {
       filename: 'logo2.png',

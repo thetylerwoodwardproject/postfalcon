@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 // Theme and accent colour: kept in localStorage (same keys as the EJS pages) and stamped on <html>
 // as data-theme / data-accent, which public/theme-init.js also does before paint on every page.
-// The accent colours themselves are in public/accent.css.
+// The accent colours themselves are in web/src/accent.css.
 
 export const ACCENTS = [
   { id: 'neutral', label: 'Neutral', swatch: '#171717' },

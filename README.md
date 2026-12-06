@@ -299,13 +299,14 @@ New accounts then get a 7-day trial and pick a plan through Stripe Checkout.
 npm install
 cp .env.example .env    # BASE_URL=http://localhost:3000, NODE_ENV empty, your local DATABASE_URL
 npm run migrate
+npm run build           # the web app; the logged-in pages need it
 npm run dev
 ```
 
-The logged-in pages are moving to a React app in [`web/`](web/) (Vite, TypeScript, Tailwind,
-shadcn/ui; see [`docs/react-migration-plan.md`](docs/react-migration-plan.md)). Pages that have
-moved are served from its build, `web/dist`; until you build it, the server-rendered versions
-are used. To work on it with hot reload, run `npm run dev` and, in a second terminal:
+The logged-in app is a React app in [`web/`](web/) (Vite, TypeScript, Tailwind, shadcn/ui),
+served from its build, `web/dist`; the public pages (landing, blog, login and so on) are
+server-rendered. Without a build, the app's pages say to run `npm run build`. To work on it with
+hot reload, run `npm run dev` and, in a second terminal:
 
 ```bash
 npm --prefix web install

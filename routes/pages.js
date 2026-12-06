@@ -2,18 +2,13 @@ import { Router } from 'express';
 import { requirePageAuth, requireAdmin } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logPageVisit } from '../lib/activityLog.js';
-import { connectablePlatforms, livePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
-import { PLANS, isEntitled, selfHosted, canUsePlatform, planBanner } from '../lib/billing.js';
+import { livePlatforms } from '../lib/platforms.js';
+import { PLANS, isEntitled, selfHosted } from '../lib/billing.js';
 import { listPosts } from '../lib/blog.js';
 import { signupGate } from '../lib/signups.js';
-import { onboardingStatus, adminSetupStatus } from '../lib/onboarding.js';
 import { serveWebApp } from '../lib/webApp.js';
 
 const router = Router();
-
-// What the in-app pages' trial banner (partials/trial-banner.ejs) should say: null when the
-// account can publish, else whether it never finished Checkout ('incomplete', migration 023)
-// or had a trial/subscription that lapsed. Mirrors the 402 the API returns (planLimit.js).
 
 // The publicly crawlable pages, in the order they should be listed — used by /sitemap.xml.
 // '/blog' only while the blog is on (res.locals.blogEnabled: ENABLE_BLOG + the public-website switch).
@@ -108,83 +103,20 @@ router.get('/pricing', (req, res) => {
   });
 });
 
-router.get(
-  '/dashboard',
-  requirePageAuth,
-  serveWebApp,
-  asyncHandler(async (req, res) => {
-    res.render('dashboard', {
-      email: req.user.email,
-      emailVerified: Boolean(req.user.email_verified_at),
-      planBanner: planBanner(req.user),
-      onboarding: await onboardingStatus(req.user.id),
-      adminSetup: await adminSetupStatus(req.user),
-    });
-  })
-);
-
-router.get('/analytics', requirePageAuth, serveWebApp, (req, res) => {
-  res.render('analytics', {
-    email: req.user.email,
-    emailVerified: Boolean(req.user.email_verified_at),
-    planBanner: planBanner(req.user),
-  });
-});
-
-router.get('/accounts', requirePageAuth, serveWebApp, (req, res) => {
-  const enabledIds = PLATFORM_IDS.filter(isPlatformOffered);
-  res.render('accounts', {
-    email: req.user.email,
-    emailVerified: Boolean(req.user.email_verified_at),
-    planBanner: planBanner(req.user),
-    platforms: connectablePlatforms(),
-    // For the page's hand-built connect blocks (Mastodon, Facebook/Instagram, Telegram, Bluesky),
-    // which aren't driven by `platforms`: each shows only while its platform is switched on.
-    enabledIds,
-    // Platforms this account can't use without a paid plan (the free plan covers only
-    // FREE_PLATFORMS): shown together as "with a paid plan" instead of connect buttons that
-    // would only be refused after the platform's sign-in.
-    lockedIds: enabledIds.filter((id) => !canUsePlatform(req.user, id)),
-  });
-});
-
-// Moved to React (web/src/pages/): serveWebApp sends the built app, and the EJS view after it
-// is only used while web/dist hasn't been built. Same for /analytics and /accounts above.
-router.get('/settings', requirePageAuth, serveWebApp, (req, res) => {
-  res.render('settings', {
-    email: req.user.email,
-    emailVerified: Boolean(req.user.email_verified_at),
-    planBanner: planBanner(req.user),
-    createdAt: req.user.created_at,
-    hasPassword: Boolean(req.user.has_password),
-    hasGoogle: Boolean(req.user.has_google),
-  });
-});
+// The logged-in app is the React front end (web/, served by lib/webApp.js): the same page for
+// every path below, which then draws the right screen.
+for (const page of ['/dashboard', '/analytics', '/accounts', '/settings']) {
+  router.get(page, requirePageAuth, serveWebApp);
+}
 
 router.get('/admin', requireAdmin, (req, res) => res.redirect('/admin/overview'));
-
-router.get('/admin/overview', requireAdmin, serveWebApp, (req, res) => {
-  res.render('admin-overview', { email: req.user.email });
-});
-
-router.get('/admin/settings', requireAdmin, serveWebApp, (req, res) => {
-  res.render('admin-settings', { email: req.user.email });
-});
-
-router.get('/admin/platforms', requireAdmin, serveWebApp, (req, res) => {
-  res.render('admin-platforms', { email: req.user.email });
-});
 
 // Was /admin/customers before the app stopped selling access; old links still work.
 router.get('/admin/customers', requireAdmin, (req, res) => res.redirect(301, '/admin/team'));
 
-router.get('/admin/team', requireAdmin, serveWebApp, (req, res) => {
-  res.render('admin-customers', { email: req.user.email });
-});
-
-router.get('/admin/activity', requireAdmin, serveWebApp, (req, res) => {
-  res.render('admin-activity', { email: req.user.email });
-});
+for (const page of ['overview', 'team', 'platforms', 'settings', 'activity']) {
+  router.get(`/admin/${page}`, requireAdmin, serveWebApp);
+}
 
 router.get(
   '/sitemap.xml',

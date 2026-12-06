@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // The React app for the logged-in pages. `npm run build` writes web/dist, which the Express
 // server serves (app.js); `npm run dev` runs Vite's dev server on :5173 and forwards the API,
-// uploads and the not-yet-migrated pages to Express on :3000, so you get hot reload against
+// uploads and the server-rendered pages to Express on :3000, so you get hot reload against
 // the real backend.
 const backend = process.env.POSTFALCON_DEV_BACKEND || 'http://localhost:3000';
 
@@ -21,7 +21,7 @@ export default defineConfig({
   },
   server: {
     proxy: Object.fromEntries(
-      ['/api', '/uploads', '/login', '/logout', '/pricing', '/dashboard', '/accounts', '/analytics', '/admin', '/oauth', '/style.css', '/common.js', '/csrf.js', '/theme-init.js', '/favicon.svg', '/vendor', '/images']
+      ['/api', '/uploads', '/login', '/logout', '/signup', '/pricing', '/oauth', '/style.css', '/csrf.js', '/theme-init.js', '/favicon.svg', '/images']
         .map((p) => [p, { target: backend, changeOrigin: false }])
     ),
   },

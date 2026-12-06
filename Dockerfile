@@ -17,10 +17,8 @@ RUN apk add --no-cache postgresql16-client
 
 WORKDIR /app
 
-# Dependencies first so they're cached between code changes. postinstall copies the
-# self-hosted FullCalendar bundle into public/vendor, so it needs its script.
+# Dependencies first so they're cached between code changes.
 COPY package.json package-lock.json ./
-COPY scripts/copy-vendor.js scripts/copy-vendor.js
 RUN npm ci --omit=dev
 
 COPY . .
