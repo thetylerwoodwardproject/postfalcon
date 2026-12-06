@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import http from 'node:http';
 import request from 'supertest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import app from '../app.js';
 import { pool } from '../db/pool.js';
+import { clearLinkPreviewCache, parseLinkPreview } from '../lib/linkPreview.js';
 
 async function signupAndLogin(email) {
   const client = request.agent(app);
@@ -44,6 +46,84 @@ describe('GET /api/app/bootstrap', () => {
     await pool.query("UPDATE users SET is_admin = true WHERE email = 'bootstrap-admin@example.com'");
     const res = await client.get('/api/app/bootstrap');
     expect(res.body.user.isAdmin).toBe(true);
+  });
+});
+
+describe('GET /api/app/link-preview', () => {
+  let server;
+  let base;
+  beforeAll(async () => {
+    server = http.createServer((req, res) => {
+      if (req.url === '/moved') {
+        res.writeHead(301, { Location: '/episode' });
+        return res.end();
+      }
+      if (req.url === '/episode') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(`<!doctype html><html><head>
+          <title>Fallback title</title>
+          <meta property="og:title" content="How radio gets audio to the tower &amp; back">
+          <meta content="Lit vs. dark fiber." property="og:description">
+          <meta property="og:site_name" content="ID10T Techcast">
+          <meta property="og:image" content="/art.jpg">
+          <meta name="twitter:card" content="summary_large_image">
+          </head><body>${'x'.repeat(2000)}</body></html>`);
+      }
+      if (req.url === '/file.png') {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        return res.end('png');
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+  afterAll(() => new Promise((resolve) => server.close(resolve)));
+  afterEach(() => {
+    delete process.env.MEDIA_URL_ALLOW_PRIVATE;
+    clearLinkPreviewCache();
+  });
+
+  it('needs a login and a real http(s) URL', async () => {
+    expect((await request(app).get('/api/app/link-preview').query({ url: 'https://example.com' })).status).toBe(401);
+    const client = await signupAndLogin('linkpreview-bad@example.com');
+    expect((await client.get('/api/app/link-preview').query({ url: 'ftp://example.com/a' })).status).toBe(400);
+    expect((await client.get('/api/app/link-preview')).status).toBe(400);
+  });
+
+  it("reads the page's card, following a redirect", async () => {
+    process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
+    const client = await signupAndLogin('linkpreview@example.com');
+    const res = await client.get('/api/app/link-preview').query({ url: `${base}/moved` });
+    expect(res.status).toBe(200);
+    expect(res.body.preview).toEqual({
+      url: `${base}/episode`,
+      domain: '127.0.0.1',
+      siteName: 'ID10T Techcast',
+      title: 'How radio gets audio to the tower & back',
+      description: 'Lit vs. dark fiber.',
+      image: `${base}/art.jpg`,
+      largeImage: true,
+    });
+  });
+
+  it('answers null for a page with no card, a non-page and a private address', async () => {
+    const client = await signupAndLogin('linkpreview-none@example.com');
+    // Private addresses are refused unless MEDIA_URL_ALLOW_PRIVATE is on.
+    expect((await client.get('/api/app/link-preview').query({ url: `${base}/episode` })).body).toEqual({ preview: null });
+    clearLinkPreviewCache();
+    process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
+    expect((await client.get('/api/app/link-preview').query({ url: `${base}/file.png` })).body).toEqual({ preview: null });
+    expect((await client.get('/api/app/link-preview').query({ url: `${base}/missing` })).body).toEqual({ preview: null });
+  });
+
+  it('falls back to <title> and the description tag, and reads attributes in any order', () => {
+    const card = parseLinkPreview(
+      `<head><title> Plain &#8211; page </title><meta name='description' content='About it'></head>`,
+      'https://www.example.com/a'
+    );
+    expect(card).toMatchObject({ domain: 'example.com', title: 'Plain – page', description: 'About it', image: null, largeImage: false });
   });
 });
 

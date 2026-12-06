@@ -4,11 +4,19 @@ import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.j
 import { billingConfigured, planBanner, canUsePlatform } from '../lib/billing.js';
 import { connectablePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
 import { smtpConfigured } from '../lib/config.js';
+import { z } from 'zod';
+import { validate } from '../middleware/validate.js';
+import { linkPreviewLimiter } from '../middleware/rateLimit.js';
+import { linkPreview } from '../lib/linkPreview.js';
 
 // Startup data for the React front end (web/): what the EJS templates get from res.locals and
 // their route handlers. Session or Bearer, like the rest of /api (it's harmless either way:
 // only the caller's own account and the instance's public look).
 const router = Router();
+
+const linkPreviewSchema = z.object({
+  url: z.string().trim().url().max(2000).refine((u) => /^https?:\/\//i.test(u), 'http or https only'),
+});
 
 function hostOf(url) {
   try {
@@ -55,5 +63,18 @@ router.get('/connect-options', (req, res) => {
     lockedIds: enabledIds.filter((id) => !canUsePlatform(req.user, id)),
   });
 });
+
+// The composer preview's link card for the post's first URL (lib/linkPreview.js). Answers
+// { preview: null } when the page has nothing to show or can't be reached, never an error,
+// since a missing card is normal.
+router.get(
+  '/link-preview',
+  linkPreviewLimiter,
+  validate(linkPreviewSchema, 'query'),
+  asyncHandler(async (req, res) => {
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.json({ preview: await linkPreview(res.locals.query.url) });
+  })
+);
 
 export default router;

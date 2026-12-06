@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { XIcon } from 'lucide-react';
 import { api, apiUpload, errorMessage } from '@/lib/api';
-import { PLATFORM_CHAR_LIMITS, refreshDashboard, type Post, type PostMedia } from '@/lib/posts';
+import { PLATFORM_CHAR_LIMITS, platformName, refreshDashboard, type Post, type PostMedia } from '@/lib/posts';
+import { postLength } from '@/lib/post-text';
 import type { SocialAccount } from '@/lib/platforms';
 import { QUICK_PICK_HOUR, quickPickDate, scheduleSummary, timeLabel, timeOptions, toDateValue, toTimeValue, type QuickPick } from '@/lib/schedule';
 import { useConfirm } from '@/components/confirm';
@@ -156,9 +157,15 @@ export function Composer({
     ? new Date(scheduledLocal).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     : 'Draft';
 
-  const first = picked[0];
-  const limit = first ? PLATFORM_CHAR_LIMITS[first.platform] : undefined;
-  const remaining = limit ? limit - content.length : null;
+  // The counter follows the channel with the least room, counted the way that platform counts
+  // (Mastodon takes any URL as 23 characters, Bluesky counts graphemes; lib/post-text.ts).
+  const tightest = picked
+    .filter((a) => PLATFORM_CHAR_LIMITS[a.platform])
+    .map((a) => ({ platform: a.platform, limit: PLATFORM_CHAR_LIMITS[a.platform], remaining: PLATFORM_CHAR_LIMITS[a.platform] - postLength(a.platform, content) }))
+    .sort((a, b) => a.remaining - b.remaining)[0];
+  const limit = tightest?.limit;
+  const remaining = tightest ? tightest.remaining : null;
+  const limitPlatforms = new Set(picked.filter((a) => PLATFORM_CHAR_LIMITS[a.platform]).map((a) => a.platform));
 
   const toggleAccount = (id: number) => {
     if (editing) return;
@@ -481,7 +488,9 @@ export function Composer({
                   )}
                   aria-live="polite"
                 >
-                  {remaining !== null ? `${remaining} characters left` : `${content.length} characters`}
+                  {remaining === null
+                    ? `${content.length} characters`
+                    : `${remaining < 0 ? `${-remaining} characters over` : `${remaining} characters left`}${limitPlatforms.size > 1 ? ` on ${platformName(tightest!.platform)}` : ''}`}
                 </p>
               </Section>
 
@@ -506,16 +515,16 @@ export function Composer({
               {youtubeShown && <YouTubePanel choices={youtube} onChange={setYoutube} />}
             </div>
 
-            <aside className="grid content-start gap-6 border-t bg-muted/30 p-4 md:overflow-y-auto md:border-t-0 md:border-l md:p-6">
+            <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 border-t bg-muted/30 p-4 md:overflow-x-hidden md:overflow-y-auto md:border-t-0 md:border-l md:p-6">
               <Section title="Preview">
                 <PostPreview accounts={picked} content={content} media={mediaItems} when={whenLabel} youtubeTitle={youtube.title} youtubeVisibility={youtubeVisibility} />
               </Section>
 
               <Section title="When">
                 <ToggleGroup type="single" value={mode} onValueChange={(v) => changeMode(v as Mode)} className="w-full" aria-label="When">
-                  <ToggleGroupItem value="draft">Save as draft</ToggleGroupItem>
-                  <ToggleGroupItem value="now">Post now</ToggleGroupItem>
-                  <ToggleGroupItem value="schedule">Schedule</ToggleGroupItem>
+                  <ToggleGroupItem value="draft" className="min-w-0 px-2">Save as draft</ToggleGroupItem>
+                  <ToggleGroupItem value="now" className="min-w-0 px-2">Post now</ToggleGroupItem>
+                  <ToggleGroupItem value="schedule" className="min-w-0 px-2">Schedule</ToggleGroupItem>
                 </ToggleGroup>
 
                 {mode === 'schedule' && (

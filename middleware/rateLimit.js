@@ -20,3 +20,15 @@ export const apiLimiter = rateLimit({
   keyGenerator: (req) => String(req.user.id),
   skip: () => process.env.NODE_ENV === 'test',
 });
+
+// The composer's link-card lookups (GET /api/app/link-preview): each one is an outbound
+// request from the server, so they get their own, tighter budget per user.
+export const linkPreviewLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too_many_requests' },
+  keyGenerator: (req) => String(req.user.id),
+  skip: () => process.env.NODE_ENV === 'test',
+});
