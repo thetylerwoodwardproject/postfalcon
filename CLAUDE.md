@@ -229,7 +229,8 @@ public/csrf.js       Loaded before the page script on EJS pages that POST. Expos
                      lazily fetched from GET /api/csrf-token and cached in memory.
 public/theme-init.js Stamps data-theme / data-accent on <html> before paint, on every page (EJS and React)
 public/style.css     The EJS pages' stylesheet, CSS custom properties for theming, BEM-ish flat class names.
-                     Still holds rules for the old in-app EJS pages, unused since the React cutover.
+                     Only the public/auth pages use it (the old in-app rules were pruned after the React
+                     cutover); the React app's styles live in web/src/index.css.
 web/                 The React app for every logged-in page — see "React front end" below
 lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
                      (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
