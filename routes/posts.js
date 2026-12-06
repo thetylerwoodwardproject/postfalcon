@@ -7,6 +7,7 @@ import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { uploadMedia } from '../middleware/upload.js';
 import { storeUploadedFiles, copyMedia, deleteMedia, mediaUrl } from '../lib/storage.js';
+import { downloadAllMedia, discardStagedFiles } from '../lib/remoteMedia.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { enforceScheduledPostLimit } from '../middleware/planLimit.js';
 import { planHasCapability } from '../lib/billing.js';
@@ -16,6 +17,8 @@ const router = Router();
 const STATUSES = ['draft', 'scheduled', 'posting', 'posted', 'failed', 'canceled'];
 const REPEAT_INTERVALS = ['daily', 'weekly', 'monthly'];
 const MAX_MEDIA_PER_POST = 10;
+// Media can be added to, removed from, or relabelled on a post until the scheduler picks it up.
+const MEDIA_LOCKED_STATUSES = ['posting', 'posted'];
 
 const futureDateRefinement = (val) => !val || new Date(val).getTime() > Date.now();
 const futureDateMessage = { message: 'must be in the future' };
@@ -36,6 +39,23 @@ const accountIds = z
     z.array(z.coerce.number().int().positive()).min(1).max(30),
     z.coerce.number().int().positive().transform((n) => [n]),
   ])
+  .optional();
+
+// media_urls: images/videos for the server to download and attach (lib/remoteMedia.js), for
+// callers that can't send a multipart upload (MCP connectors, scripts). A JSON array, a
+// repeated multipart field, or a single URL. They're attached after any uploaded files.
+const mediaUrls = z
+  .preprocess((v) => {
+    if (typeof v !== 'string') return v;
+    if (v.trim().startsWith('[')) {
+      try {
+        return JSON.parse(v);
+      } catch {
+        return v;
+      }
+    }
+    return [v];
+  }, z.array(z.string().url().max(2000)).max(MAX_MEDIA_PER_POST))
   .optional();
 
 // Per-platform post settings arrive as a JSON string in multipart creates, or as an object
@@ -105,6 +125,7 @@ const createPostSchema = z
     repeat_interval: z.enum(REPEAT_INTERVALS).optional(),
     repeat_until: z.string().datetime().optional().refine(futureDateRefinement, futureDateMessage),
     alt_texts: z.string().optional(),
+    media_urls: mediaUrls,
     publish_now: publishNow,
     tiktok_options: tiktokOptions,
     youtube_options: youtubeOptions,
@@ -139,6 +160,35 @@ const updatePostSchema = z
   .transform(({ publish_now, ...d }) =>
     publish_now ? { ...d, status: 'scheduled', scheduled_for: new Date().toISOString() } : d
   );
+
+const addMediaSchema = z.object({
+  alt_texts: z.string().optional(),
+  media_urls: mediaUrls,
+});
+
+const updateMediaSchema = z.object({
+  alt_text: z.string().trim().max(1000).nullable(),
+});
+
+// alt_texts is a JSON array of strings, matched by index to the uploaded files followed by the
+// media_urls. A malformed payload is ignored rather than failing the post.
+function parseAltTexts(altTexts) {
+  if (!altTexts) return [];
+  try {
+    const parsed = JSON.parse(altTexts);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function cleanAltText(value) {
+  return typeof value === 'string' && value.trim() ? value.trim().slice(0, 1000) : null;
+}
+
+function mediaTypeOf(file) {
+  return file.mimetype.startsWith('video/') ? 'video' : 'image';
+}
 
 async function copyMediaFile(url) {
   return mediaUrl(await copyMedia(path.basename(url)));
@@ -229,11 +279,17 @@ router.post(
       repeat_interval,
       repeat_until,
       alt_texts,
+      media_urls,
     } = req.body;
+    const uploaded = req.files || [];
+    const reject = async (status, body) => {
+      await discardStagedFiles(uploaded);
+      return res.status(status).json(body);
+    };
 
     const requestedIds = [...new Set(social_account_ids ?? [social_account_id])];
     if (requestedIds.length > 1 && !planHasCapability(req.user.plan, 'crossPosting')) {
-      return res.status(402).json({ error: 'plan_capability', message: 'Cross-posting is not available on your plan.' });
+      return reject(402, { error: 'plan_capability', message: 'Cross-posting is not available on your plan.' });
     }
 
     const owned = await pool.query(
@@ -243,32 +299,32 @@ router.post(
     const targetIds = owned.rows.map((r) => r.id);
     const platformById = new Map(owned.rows.map((r) => [r.id, r.platform]));
     if (targetIds.length === 0) {
-      return res.status(400).json({ error: 'invalid social_account_id' });
+      return reject(400, { error: 'invalid social_account_id' });
     }
 
     if (repeat_interval && !planHasCapability(req.user.plan, 'repeatedPosts')) {
-      return res.status(402).json({ error: 'plan_capability', message: 'Recurring posts are not available on your plan.' });
+      return reject(402, { error: 'plan_capability', message: 'Recurring posts are not available on your plan.' });
     }
 
-    let altTextList = [];
-    if (alt_texts) {
-      try {
-        const parsed = JSON.parse(alt_texts);
-        if (Array.isArray(parsed)) altTextList = parsed;
-      } catch {
-        // malformed alt text payload — post still goes through, just without alt text
-      }
+    if (uploaded.length + (media_urls?.length ?? 0) > MAX_MEDIA_PER_POST) {
+      return reject(400, { error: `A post can have up to ${MAX_MEDIA_PER_POST} media files.` });
     }
 
+    const altTextList = parseAltTexts(alt_texts);
     const status = scheduled_for ? 'scheduled' : 'draft';
     const groupId = targetIds.length > 1 ? crypto.randomUUID() : null;
-    const files = req.files || [];
+    let files = uploaded;
+    try {
+      files = [...uploaded, ...(await downloadAllMedia(media_urls ?? []))];
+    } catch (err) {
+      await discardStagedFiles(uploaded);
+      throw err;
+    }
     await storeUploadedFiles(files);
     const baseMedia = files.map((file, i) => ({
       url: mediaUrl(file.filename),
-      media_type: file.mimetype.startsWith('video/') ? 'video' : 'image',
-      alt_text:
-        typeof altTextList[i] === 'string' && altTextList[i].trim() ? altTextList[i].trim().slice(0, 1000) : null,
+      media_type: mediaTypeOf(file),
+      alt_text: cleanAltText(altTextList[i]),
       position: i,
     }));
 
@@ -369,6 +425,119 @@ router.patch(
     }
 
     res.json(post);
+  })
+);
+
+// Loads the caller's post for a media change: 404 for someone else's or a missing one, 409 once
+// the scheduler has it. Sends the response itself and returns null when the change can't go ahead.
+async function editablePost(req, res, id) {
+  const { rows } = await pool.query('SELECT id, status FROM posts WHERE id = $1 AND user_id = $2', [id, req.user.id]);
+  if (rows.length === 0) {
+    res.status(404).json({ error: 'not found' });
+    return null;
+  }
+  if (MEDIA_LOCKED_STATUSES.includes(rows[0].status)) {
+    res.status(409).json({
+      error: 'post_not_editable',
+      message: "Media can't be changed on a post that's publishing or already published.",
+    });
+    return null;
+  }
+  return rows[0];
+}
+
+async function fullPost(id) {
+  const { rows } = await pool.query('SELECT * FROM posts WHERE id = $1', [id]);
+  const [post] = await attachMedia(rows);
+  return post;
+}
+
+// Adds images/videos to an existing post: uploaded as multipart `media`, and/or named by URL in
+// `media_urls`, appended after what the post already has. Answers with the whole post.
+router.post(
+  '/:id/media',
+  uploadMedia.array('media', MAX_MEDIA_PER_POST),
+  validate(addMediaSchema),
+  asyncHandler(async (req, res) => {
+    const uploaded = req.files || [];
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      await discardStagedFiles(uploaded);
+      return res.status(400).json({ error: 'invalid id' });
+    }
+    const post = await editablePost(req, res, id);
+    if (!post) return discardStagedFiles(uploaded);
+
+    const urls = req.body.media_urls ?? [];
+    const adding = uploaded.length + urls.length;
+    if (adding === 0) {
+      return res.status(400).json({ error: 'Attach a file as `media` or give `media_urls`.' });
+    }
+    const { rows: existing } = await pool.query(
+      'SELECT count(*)::int AS n, coalesce(max(position), -1)::int AS last FROM post_media WHERE post_id = $1',
+      [id]
+    );
+    if (existing[0].n + adding > MAX_MEDIA_PER_POST) {
+      await discardStagedFiles(uploaded);
+      return res.status(400).json({
+        error: `A post can have up to ${MAX_MEDIA_PER_POST} media files (this one has ${existing[0].n}).`,
+      });
+    }
+
+    let files = uploaded;
+    try {
+      files = [...uploaded, ...(await downloadAllMedia(urls))];
+    } catch (err) {
+      await discardStagedFiles(uploaded);
+      throw err;
+    }
+    await storeUploadedFiles(files);
+
+    const altTextList = parseAltTexts(req.body.alt_texts);
+    for (let i = 0; i < files.length; i++) {
+      await pool.query(
+        'INSERT INTO post_media (post_id, url, media_type, alt_text, position) VALUES ($1, $2, $3, $4, $5)',
+        [id, mediaUrl(files[i].filename), mediaTypeOf(files[i]), cleanAltText(altTextList[i]), existing[0].last + 1 + i]
+      );
+    }
+    res.status(201).json(await fullPost(id));
+  })
+);
+
+router.patch(
+  '/:id/media/:mediaId',
+  validate(updateMediaSchema),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req, res);
+    if (id === null) return;
+    const mediaId = Number(req.params.mediaId);
+    if (!Number.isInteger(mediaId)) return res.status(400).json({ error: 'invalid media id' });
+    if (!(await editablePost(req, res, id))) return;
+    const result = await pool.query('UPDATE post_media SET alt_text = $1 WHERE id = $2 AND post_id = $3 RETURNING *', [
+      req.body.alt_text || null,
+      mediaId,
+      id,
+    ]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
+    res.json(result.rows[0]);
+  })
+);
+
+router.delete(
+  '/:id/media/:mediaId',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req, res);
+    if (id === null) return;
+    const mediaId = Number(req.params.mediaId);
+    if (!Number.isInteger(mediaId)) return res.status(400).json({ error: 'invalid media id' });
+    if (!(await editablePost(req, res, id))) return;
+    const result = await pool.query('DELETE FROM post_media WHERE id = $1 AND post_id = $2 RETURNING url', [
+      mediaId,
+      id,
+    ]);
+    if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
+    await deleteMedia(path.basename(result.rows[0].url));
+    res.status(204).end();
   })
 );
 

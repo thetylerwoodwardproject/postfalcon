@@ -13,7 +13,8 @@ if (!baseUrl || !token) {
 // `command`-style config, etc). Every tool is defined once in lib/mcpServer.js and shared with
 // routes/mcp.js's remote HTTP endpoint, which any MCP client using a URL instead (ChatGPT,
 // Claude.ai, Cursor's `url`-style config, or any other Streamable HTTP client) connects to
-// instead of running this script at all.
-const server = createMcpServer({ baseUrl, token });
+// instead of running this script at all. This process runs on the user's own machine, so its
+// tools may read media from local file paths.
+const server = createMcpServer({ baseUrl, token, localFiles: true });
 const transport = new StdioServerTransport();
 await server.connect(transport);

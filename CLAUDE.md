@@ -219,10 +219,15 @@ public/csrf.js       Loaded on every page (before common.js / before the page sc
                      Exposes getCsrfToken(), lazily fetched from GET /api/csrf-token and cached in memory.
 public/common.js     Shared helpers, loaded before the page script on pages that have a sidebar
 public/style.css     Single stylesheet, CSS custom properties for theming, BEM-ish flat class names
-lib/mcpServer.js     createMcpServer({baseUrl, token}) — the one place all 6 MCP tools
-                     (list_accounts/list_posts/create_post/update_post/delete_post/
-                     get_analytics_summary) are defined, each a thin call against Postfalcon's own
-                     REST API. Shared by both ways to reach them:
+lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
+                     (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
+                     remove_post_media/get_analytics_summary) are defined, each a thin call against
+                     Postfalcon's own REST API. Media items take a `url` (sent on as media_urls: the
+                     server downloads it via lib/remoteMedia.js, which refuses private/loopback
+                     addresses unless MEDIA_URL_ALLOW_PRIVATE=true), base64 `data`, or — only with
+                     localFiles, i.e. mcp/server.js on the user's machine — a `file_path`; never
+                     enable localFiles for routes/mcp.js, it would read the server's disk. Shared by
+                     both ways to reach them:
 mcp/server.js        ...over stdio, for clients that spawn a local process (Claude Desktop,
                      Cursor's `command` config) — reads POSTFALCON_BASE_URL/POSTFALCON_API_TOKEN from
                      the environment.
@@ -347,6 +352,11 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   (402 `plan_capability`) — added to the route chain after `validate()`. In a handler, gate features with
   `planHasCapability(req.user.plan, cap)`; never read Stripe directly in a request. The Stripe SDK is lazy
   (`getStripe()` in `lib/billing.js`); tests mock the `stripe` module and set `STRIPE_PRICE_*` env in a `beforeAll`.
+- Post media: up to 10 per post, multipart `media` and/or `media_urls` (downloaded by lib/remoteMedia.js into the
+  multer staging dir as multer-shaped files, so storeUploadedFiles() etc. treat them the same), `alt_texts` matching
+  files then URLs. `POST /api/v1/posts/:id/media`, `PATCH`/`DELETE /api/v1/posts/:id/media/:mediaId` change an
+  existing post's media until it's `posting`/`posted` (409 `post_not_editable`); the dashboard's edit dialog uses
+  them (removals, alt text, then uploads, all before the post's own PATCH so a post-now never goes out half-done).
 - Cross-posting: `POST /api/v1/posts` takes `social_account_ids` (JSON array / repeated field / single) as well
   as `social_account_id`. It writes one `posts` row per channel sharing a `crosspost_group_id`; the first keeps
   the uploaded files, the rest get copied media (so per-post media cleanup can't orphan another's file). N>1

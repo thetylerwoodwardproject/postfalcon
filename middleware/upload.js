@@ -30,8 +30,10 @@ function fileFilter(req, file, cb) {
 // single video at 4GB, but that's buffered whole into memory per publish by the adapters
 // here — 200MB is a saner ceiling for a self-hosted single-process app than matching
 // TikTok's own limit verbatim).
+export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
+
 export const uploadMedia = multer({
   storage,
   fileFilter,
-  limits: { fileSize: 200 * 1024 * 1024 },
+  limits: { fileSize: MAX_UPLOAD_BYTES },
 });
