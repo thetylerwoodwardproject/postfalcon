@@ -1,7 +1,7 @@
 # Postfalcon
 
 Social media post scheduler. Node.js/Express backend, Postgres. The logged-in app is a React single-page app in
-`web/` (see "React front end" below); the public and auth pages (landing, pricing, blog, API docs, legal, login,
+`web/` (see "React front end" below); the public and auth pages (landing, blog, API docs, legal, login,
 signup, password reset, the OAuth consent screen) are EJS server-rendered views with small vanilla JS scripts. Users connect social accounts (live: Mastodon, Bluesky, Facebook, Instagram,
 Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn — LinkedIn is still `unlisted` in the registry, i.e. off by
 default, and was switched on in prod from Admin → Platforms once its developer app existed; built but `unlisted` and
@@ -12,21 +12,17 @@ no adapter yet: Reddit, Google Business Profile — see `lib/platforms.js`). Del
 (WhatsApp, WeChat, Messenger) — Postfalcon schedules social *posts*, not chat messages, and none of them have a
 public feed to publish to. Users compose posts as drafts or schedule them, and a per-minute cron job publishes due
 posts.
-A post can target several channels at once (cross-posting) and can recur (daily/weekly/monthly). There is no
-free tier: every account is on a paid plan (Standard / Team / Pro, Stripe) starting with a 7-day trial, and
-each plan carries `limits` (channel count) plus `capabilities` (webhooks, priority support, …). With no
-`STRIPE_SECRET_KEY` the instance is in **self-hosted mode** (`selfHosted()` in lib/billing.js): every account is
-entitled, `planFor()` returns a no-limits/all-capabilities "Self-hosted" plan, `/pricing` redirects to signup or the
-app, and views hide pricing/trial/billing UI via `res.locals.billingEnabled`. The test suite has no Stripe key, so
-it runs self-hosted by default — a test of a billing lockout sets `STRIPE_SECRET_KEY` itself (see billing.test.js). Team/Pro can
+A post can target several channels at once (cross-posting) and can recur (daily/weekly/monthly). Users can
 register outbound webhooks that fire on publish/failure. AI agents can also create/manage posts via an MCP
 server.
 
-**Product direction (2026-12-06):** the user no longer sells access. Their instance runs as a single-user or team
-app that an admin controls, so the React admin pages leave out everything about selling: Admin -> Team (not
-Customers) has no plans, Stripe links or free-access grants, Overview has no revenue tiles, and Activity has no
-Billing table. The billing code (Stripe, plans, trials, pricing page) is still in the server, idle in self-hosted
-mode; removing it is a separate decision, not something to do in passing.
+**Nothing is sold (2026-12-06).** This fork broke away from postfalcon.co's hosted, paid service: it runs as a
+single-user or team app on its own server, controlled by an admin, with every feature for every account and no
+limits. All billing code (Stripe, plans, trials, the pricing page, per-plan caps and capabilities) was removed;
+`/pricing` just 301s to signup or the app. Don't add plans, limits or anything that sells access back. The old
+billing columns on `users` (`plan`, `plan_status`, `plan_*`, `stripe_customer_id`) and the `billing_events` table are
+left in the database unused (dropping them would destroy data for no gain); nothing reads or writes them, and
+migration 028's first-user trigger still sets `plan='pro'` harmlessly.
 
 ## Dev environment
 
@@ -144,8 +140,7 @@ routes/              One file per resource, mounted in app.js. requireAuth appli
                      not per-route (pages.js is the exception — it applies requirePageAuth per-route since
                      login/signup must stay reachable while logged out). '/' is the public landing page;
                      the authenticated calendar app lives at '/dashboard', not '/'.
-middleware/          auth (session + Bearer token), validate (zod), upload (multer), rateLimit,
-                     planLimit (per-plan channel caps + requireCapability(cap) gate)
+middleware/          auth (session + Bearer token), validate (zod), upload (multer), rateLimit
 routes/auth.js       Session auth: local email/password (passport-local, lib/passport.js) plus
                      "Sign in with Google" (hand-rolled OAuth, same raw-fetch pattern as every
                      platform adapter — not a passport strategy package) at GET /google +
@@ -175,7 +170,7 @@ lib/instanceSettings.js  instance_settings (migration 029) read per page request
                      "Postfalcon" in chrome), logoUrl (an uploaded logo: PNG/JPEG/WebP only, never SVG,
                      redrawn by sharp to a 256px PNG and kept with the media; replaces the "P" mark and
                      the favicon — views use <%= logoUrl || '/favicon.svg' %>) and publicSite (landing + blog; off = / redirects to /login;
-                     default on only when billing is configured). Set from Admin -> Settings
+                     default off). Set from Admin -> Settings
                      (/api/admin/settings). Not cached, on purpose. signup_mode lives there too.
 lib/                 passport strategy, mailer (real SMTP via nodemailer, falls back to console.log if
                      SMTP_* env vars are unset), token hashing, media cleanup logic,
@@ -186,16 +181,11 @@ lib/                 passport strategy, mailer (real SMTP via nodemailer, falls 
                      imageFit.js (fitForInstagram: centres a photo outside Instagram's 4:5–1.91:1 on a
                      blurred copy of itself and converts to JPEG, via `sharp` — the Instagram adapter
                      publishes that temporary copy instead of the original and deletes it afterwards),
-                     billing.js (Stripe client + PLANS catalogue: per-plan limits + capabilities + trial),
                      webhooks.js (deliverWebhooks() — HMAC-signed outbound POST, fire-and-forget)
-routes/billing.js    Stripe Checkout / Billing Portal / plan-status endpoints (session auth, /api/billing)
-routes/billingWebhook Stripe webhook — mounted in app.js with express.raw() BEFORE express.json() and
-                     csrfProtection (Stripe authenticates by signature). Updates users.plan/plan_status.
 routes/metaCallbacks.js  Meta's server-to-server Threads callbacks (uninstall, data deletion) at
                      /api/meta/*: signed_request verified by HMAC with THREADS_CLIENT_SECRET, mounted
                      ahead of csrfProtection with express.urlencoded, no session auth.
-routes/webhooks.js   /api/v1/webhooks CRUD for user-registered outbound webhook endpoints (Team/Pro only,
-                     gated by requireCapability('webhooks'))
+routes/webhooks.js   /api/v1/webhooks CRUD for user-registered outbound webhook endpoints
 content/blog/*.md    The blog — one Markdown file per post (frontmatter: title, slug, description, date,
                      optional updated/draft/image/heroImage/heroGradient/redirects/tags/author — see
                      _template.md), read fresh from disk on every request (no DB table, no admin UI, no
@@ -217,7 +207,7 @@ content/blog/*.md    The blog — one Markdown file per post (frontmatter: title
                      so every view has it without each route passing it explicitly) all from one place.
 routes/analytics.js  Reverse-proxies /stats/* to a self-hosted Umami instance (see docs/analytics-setup.md)
                      so the tracking script/data stay same-origin — mounted with express.raw() BEFORE
-                     express.json(), same reasoning as the Stripe webhook. 404s if UMAMI_HOST is unset.
+                     express.json(), since it forwards the raw bytes. 404s if UMAMI_HOST is unset.
                      Unrelated to routes/postAnalytics.js below — this one is Postfalcon's own traffic/SEO
                      analytics for the site owner, not user-facing post performance.
 routes/postAnalytics.js  /api/v1/analytics/summary — aggregates the metric_* columns scheduler.js keeps
@@ -228,7 +218,7 @@ routes/postAnalytics.js  /api/v1/analytics/summary — aggregates the metric_* c
 db/                  pool.js (pg Pool), migrate.js (runner), migrations/NNN_name.sql (hand-written SQL)
 views/*.ejs          The public/auth pages, one view each; each has its own full <head> (no shared
                      layout — see below)
-views/partials/      site-header, analytics, social-meta, pricing-cards, platform-icons, google-g —
+views/partials/      site-header, analytics, social-meta, platform-icons, google-g —
                      included via <%- include(...) %>
 public/*.js          One script per EJS page, matching the view name (login.ejs -> login.js)
 public/csrf.js       Loaded before the page script on EJS pages that POST. Exposes getCsrfToken(),
@@ -305,8 +295,8 @@ stage run it, and a non-Docker install must too (README).
   `<Route>` in `web/src/main.tsx`, a nav entry in `components/app-shell.tsx` if it belongs there, and its route in
   routes/pages.js with `serveWebApp`.
 - Startup data: `GET /api/app/bootstrap` (routes/app.js): user, siteName, domain,
-  logoUrl, billingEnabled, emailEnabled, planBanner); `GET /api/app/connect-options` is the Accounts page's
-  platforms/enabledIds/lockedIds. Pages are lazy-loaded chunks (main.tsx); Analytics charts with Recharts. Every page renders inside `components/app-shell.tsx`:
+  logoUrl, emailEnabled); `GET /api/app/connect-options` is the Accounts page's
+  platforms/enabledIds. Pages are lazy-loaded chunks (main.tsx); Analytics charts with Recharts. Every page renders inside `components/app-shell.tsx`:
   shadcn's sidebar-inset layout — a light/dark-aware sidebar from `md` up (collapsible, user menu at the bottom),
   the page in a rounded panel under a slim header (sidebar toggle, breadcrumb from a "Section — Page" title, optional
   `actions`), and the same sidebar as a slide-out Sheet on phones. The sidebar is not always-dark: the user asked for
@@ -348,31 +338,16 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   also the only part of `/api` with CORS enabled (`app.js`, scoped to `/api/v1`, no credentials — safe to open
   since Bearer auth can't be forged cross-origin the way a cookie session can) and rate-limited per user via
   `apiLimiter` in `middleware/rateLimit.js` (keyed by `req.user.id`, not IP, since it runs after `requireAuth`).
-  `auth`/`users`/`mastodon`/`facebook`/`telegram`/`billing`/`csrf-token` stay unversioned — they're
-  session/cookie-based web-app plumbing (login, OAuth redirects, platform connect flows, checkout, CSRF
+  `auth`/`users`/`mastodon`/`facebook`/`telegram`/`csrf-token` stay unversioned — they're
+  session/cookie-based web-app plumbing (login, OAuth redirects, platform connect flows, CSRF
   issuance), not part of the external contract. If you add a new externally-useful resource route, mount it
   under `/api/v1`, add `apiLimiter`, and add it to `/api-docs`.
-- Billing: plans live in `lib/billing.js` (`PLANS` — each has `priceUsd`, `priceUsdYearly`, `limits`, `capabilities`,
-  `features`). Every plan has a monthly and a yearly Stripe Price (yearly = "2 months free"), created and kept in step
-  with `priceUsd`/`priceUsdYearly` by `npm run stripe:setup` (`scripts/stripe-setup.js`: products, prices, portal plan
-  switching, webhook endpoint; idempotent, test or live). The app charges by lookup key `postfalcon_<plan>_<interval>`
-  and maps a subscription back to its plan by the Price's `metadata.plan`, so .env holds no Price ids (the old
-  `STRIPE_PRICE_*` vars are only a fallback). To change a price: edit `lib/billing.js`, deploy, run the script; checkout takes `interval`, and the plan cards (`views/partials/pricing-cards.ejs`, shared by
-  landing + pricing, toggled by `public/billing-toggle.js`) pass yearly through signup as `?plan=<plan>-yearly`.
-  Billing invariants: the trial is decided by the customer's real Stripe subscription history (`trialEligible`), not by
-  having a `stripe_customer_id` (one exists after an abandoned Checkout); Checkout refuses a second running
-  subscription (409, plan changes go through the portal); the webhook applies the customer's *current* subscription
-  fetched from Stripe (`currentSubscription`), never the event's copy, since events arrive out of order; account
-  deletion cancels running subscriptions first; and scheduler.js fails (rather than publishes) due posts of a
-  non-entitled user. `plan_cancels_at` (migration 024) is set while a cancelled subscription runs to period end.
-  Admin pages (`requireAdmin`, linked from the sidebar's admin-only section): `/admin/overview` (setup warnings —
+- Admin pages (`requireAdmin`, linked from the sidebar's admin-only section): `/admin/overview` (setup warnings —
   test-mode/sandbox settings left on, missing config — scheduler heartbeat via `lib/schedulerHeartbeat.js` plus
   overdue posts, publishing failures and reconnects, storage use; all from `lib/adminStatus.js`, never returning
-  secret values; the API still returns business numbers incl. an MRR estimate from `users.plan_interval` (migration
-  025), which the React page leaves out), `/admin/team` (was `/admin/customers`, which now 301s there; member lookup
-  — the free-access grant endpoints still exist but no page offers them —, and make/remove
+  secret values), `/admin/team` (was `/admin/customers`, which now 301s there; member lookup, and make/remove
   admins — an admin can't remove their own rights, so one always remains; the very first account on a fresh install
-  is made admin on `pro`/`active` by a trigger, migration 028, which tests/setup.js disables for the suite; plus
+  is made admin by a trigger, migration 028, which tests/setup.js disables for the suite; plus
   the Sign-ups section: open / invite-only / closed and one-time 14-day invite links, `lib/signups.js` +
   migration 029 — both account-creating paths, POST /api/users and a first Google sign-in, go through
   `signupGate()` + `createUserThroughGate()`, and the first account on an empty instance is always allowed; and per
@@ -392,7 +367,7 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   (status back to 'scheduled', same as a user's own retry; last 7 days only),
   `/admin/platforms` (switch each built platform on/off — `platform_settings`, migration 027, loaded into
   lib/platforms.js by `lib/platformSettings.js`; a platform with no saved switch uses the registry default,
-  i.e. on unless `unlisted`), and `/admin/activity` (logs + Billing). Off means: dropped from
+  i.e. on unless `unlisted`), and `/admin/activity` (logs). Off means: dropped from
   `connectablePlatforms()`/`livePlatforms()` (Accounts page, landing — whose platform lists are generated, not
   hardcoded), connect routes 404 via `platformGate()` in app.js, and `isPlatformPaused()` fails its due posts
   in scheduler.js and skips its metrics. "Offered to users" is `isPlatformOffered()` = switched on AND its
@@ -401,26 +376,6 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   each platform's developer-console URL, callback paths, .env keys and caveats for Admin -> Platforms'
   "How to set up" — add an entry for a new platform. Tests
   that need an unlisted platform's connect routes switch it on with `savePlatformSetting()` and clear it after.
-  `lib/billingSync.js` holds `applySubscription`/`applyCurrent` (used by the webhook) and `reconcileSubscriptions`,
-  run nightly by scheduler.js and on demand from the admin page's Billing section — it only touches customers who
-  have a Stripe subscription and skips admins, so hand-set review/test logins survive it. `STRIPE_REQUIRE_TERMS=true`
-  adds a required Terms tick to Checkout (live only: Stripe needs a Terms URL in business details first);
-  `users.plan`/`plan_status`/`plan_renews_at` are the app's read-fast copy of Stripe state, written only by
-  `routes/billingWebhook.js`. New rows default to `plan='standard'`, `plan_status='incomplete'` (migration 023 — not
-  entitled until Stripe Checkout completes and the webhook sets `trialing`/`active`), and Checkout adds a 7-day
-  `trial_period_days` for never-subscribed customers. The only free use is the open platforms: `FREE_PLATFORMS`
-  (mastodon/bluesky/telegram) in lib/billing.js work for any account, entitled or not, capped at Standard's channel
-  count over those platforms — `canUsePlatform()` in scheduler.js, and in middleware/planLimit.js
-  (`atAccountLimit(user, platform)` — pass the platform from a free platform's connect route —,
-  `enforceAccountLimit`, and `enforceScheduledPostLimit`, which looks up the post's target accounts). Not a Stripe
-  plan and no capabilities beyond Standard's; webhooks stay paid. Signup with no plan picked lands on /dashboard. A test/
-  reviewer login that should work without Stripe is just set to `plan_status='active'` by hand. `isEntitled(user)` (plan_status in active/trialing/past_due) is the "can still publish" gate;
-  when a subscription lapses the `plan` string sticks and `plan_status` drives the lockout. Enforce with the
-  middleware in `middleware/planLimit.js`: `enforceAccountLimit` (402 `plan_limit`), `enforceScheduledPostLimit`
-  (still entitlement-checks even though every paid queue is unlimited), and `requireCapability('webhooks'|…)`
-  (402 `plan_capability`) — added to the route chain after `validate()`. In a handler, gate features with
-  `planHasCapability(req.user.plan, cap)`; never read Stripe directly in a request. The Stripe SDK is lazy
-  (`getStripe()` in `lib/billing.js`); tests mock the `stripe` module and set `STRIPE_PRICE_*` env in a `beforeAll`.
 - Post media: up to 10 per post, multipart `media` and/or `media_urls` (downloaded by lib/remoteMedia.js into the
   multer staging dir as multer-shaped files, so storeUploadedFiles() etc. treat them the same), `alt_texts` matching
   files then URLs. `POST /api/v1/posts/:id/media`, `PATCH`/`DELETE /api/v1/posts/:id/media/:mediaId` and
@@ -433,11 +388,10 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - Cross-posting: `POST /api/v1/posts` takes `social_account_ids` (JSON array / repeated field / single) as well
   as `social_account_id`. It writes one `posts` row per channel sharing a `crosspost_group_id`; the first keeps
   the uploaded files, the rest get copied media (so per-post media cleanup can't orphan another's file). N>1
-  responds `{ crosspost_group_id, posts: [...] }`; N==1 responds the bare post (unchanged). Gated by the
-  `crossPosting` capability.
+  responds `{ crosspost_group_id, posts: [...] }`; N==1 responds the bare post (unchanged).
 - Repeated posts: `posts.repeat_interval` (daily/weekly/monthly) + optional `repeat_until` + `repeat_parent_id`.
   After a recurring post publishes, `scheduler.js` `scheduleNextOccurrence()` clones the next occurrence (with
-  copied media, 1-year hard cap). Gated by the `repeatedPosts` capability.
+  copied media, 1-year hard cap).
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from
   `scheduler.js` on `post.published` / `post.failed`. Each POST carries `X-Postfalcon-Event` and
   `X-Postfalcon-Signature: sha256=<hmac-sha256 of the raw body with the endpoint secret>`, 8s timeout, no retry.
@@ -468,21 +422,13 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   `?v=<%= assetVersion %>` (`app.locals.assetVersion`, new on each process start) — static files are cached 7
   days in production, so a link without it keeps serving returning visitors the pre-deploy file.
 - They share one header via `<%- include('partials/site-header') %>` — an always-dark bar (its own
-  `--site-header-*` tokens) with the "P" mark, the site name, and Pricing / API / Log in / Start free trial links.
+  `--site-header-*` tokens) with the "P" mark, the site name, and Blog / API / Log in / Sign up links.
   It reads an optional `loggedIn` local (guarded with `typeof`) to swap the auth links for "Open app".
   `favicon.svg` is the same "P" mark.
 - Those same pages also carry `class="dark-canvas"` (on the `.landing` wrapper, or `<body>` for the auth
   pages) — a committed-dark background with a fixed 64px calendar-grid `::before` (masked radial fade), the
   landing-page look. `.dark-canvas` also holds the dark overrides for `.api-docs` code/tables and floats the
-  `.auth-card` as a light panel on the grid; `.pricing-page` adds only the pricing-card-specific dark styling
-  and the headline glow.
-- Trial/onboarding flow: every "Start free trial" CTA points to `/pricing`. A logged-out visitor picking a plan
-  goes to `/signup?plan=<id>`; `signup.js` creates the account, auto-logs-in, and redirects to
-  `/pricing?start=<id>`, where `pricing.js` immediately calls `POST /api/billing/checkout` and hands off to the
-  Stripe Checkout page (card always collected — `payment_method_collection: 'always'`). Plain `login.js` just
-  goes to `/dashboard` — plan selection is a signup-time step, not a gate on every login. `/pricing` only marks
-  a plan as "current" (disabling its button) once the user has a Stripe customer, so a brand-new account on the
-  `standard` default can still start any plan.
+  `.auth-card` as a light panel on the grid.
 - Never use native `alert()`/`confirm()` on any page. This was an explicit product requirement; don't regress it.
 - The page scripts' `fetch()` POSTs add `'x-csrf-token': await getCsrfToken()` (from `csrf.js`) to the headers —
   if you add another mutating fetch call on an EJS page, it needs that header or the request will 403.
@@ -498,12 +444,9 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - The `posts` table has a `BEFORE UPDATE` trigger that forces `updated_at = now()`. You cannot backdate
   `updated_at`/`posted_at` via `UPDATE` in a test fixture — insert the row directly with the backdated timestamp
   instead (triggers don't fire on INSERT). See `tests/mediaCleanup.test.js` for the pattern.
-- `tests/setup.js` resets the test DB's `users.plan_status` default to `'trialing'`, so users signed up via
-  `POST /api/users` in tests act as if they'd finished Checkout. To test the real never-checked-out state, set
-  `plan_status = 'incomplete'` on the user explicitly (see `tests/billing.test.js`).
 - One test file per resource, matching the route file name. Add new tests there rather than starting a new file.
-- tests/setup.js makes the suite a fully set-up self-hosted server: placeholder keys for every platform (set with
-  `||=`), no Stripe key, `public_site` switched on before each test, and the first-user-admin trigger disabled.
+- tests/setup.js makes the suite a fully set-up server: placeholder keys for every platform (set with
+  `||=`), `public_site` switched on before each test, and the first-user-admin trigger disabled.
   A test of the opposite case changes that itself and puts it back.
 
 ## Before adding a feature, check

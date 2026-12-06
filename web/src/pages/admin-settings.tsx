@@ -22,7 +22,6 @@ type InstanceSettings = {
   publicSite: boolean;
   publicSiteSaved: boolean;
   publicSiteDefault: boolean;
-  selfHosted: boolean;
   alertEmails: boolean;
 };
 
@@ -169,7 +168,7 @@ export default function AdminSettingsPage() {
                   <Label htmlFor="public-site">Public website</Label>
                   <NativeSelect id="public-site" value={publicSite} onChange={(e) => setPublicSite(e.target.value)}>
                     <option value="default">
-                      Default — {data.publicSiteDefault ? 'On' : 'Off'} (default for a {data.selfHosted ? 'self-hosted' : 'hosted'} server)
+                      Default ({data.publicSiteDefault ? 'on' : 'off'})
                     </option>
                     <option value="on">On</option>
                     <option value="off">Off</option>

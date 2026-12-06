@@ -10,7 +10,7 @@ import { logger } from '../lib/logger.js';
 // account ("Uninstall callback URL") or asks for their data to be deleted ("Delete callback
 // URL") — both required fields in the Threads use case settings. Each POST carries a
 // `signed_request`, authenticated by HMAC with the app secret rather than a session, so this
-// router is mounted ahead of csrfProtection (like the Stripe webhook) and without requireAuth.
+// router is mounted ahead of csrfProtection and without requireAuth.
 const router = Router();
 
 const signedRequestSchema = z.object({ signed_request: z.string().min(1).max(4096) });

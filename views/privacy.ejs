@@ -26,7 +26,7 @@
       <p>
         This policy explains what data Postfalcon collects when you use the service at
         postfalcon.co, why we collect it, who we share it with, and how you can control it.
-        It applies to visitors, trial users, and paying customers alike.
+        It applies to visitors and account holders alike.
       </p>
       <% if (operatorName) { %>
       <p>
@@ -49,8 +49,6 @@
       engagement metrics — never permissions to read your DMs, contacts, or unrelated account data.</p>
       <p><strong>Content you create:</strong> post text, uploaded media (images/video), schedules,
       and recurrence settings for the posts you compose.</p>
-      <p><strong>Billing:</strong> subscription plan and status. Card details are handled entirely
-      by Stripe — we never see or store your card number.</p>
       <p><strong>Usage &amp; security logs:</strong> IP address, user agent, and timestamps for
       page visits and authentication events (login, password reset, etc.), plus coarse product
       usage events (e.g. "created a post") used to understand which features get used.</p>
@@ -60,7 +58,6 @@
       <h2>How we use it</h2>
       <ul>
         <li>To publish your scheduled posts to the platforms you've connected, at the times you set.</li>
-        <li>To process payments and manage your subscription.</li>
         <li>To send transactional email: verification, password resets, and security notices.</li>
         <li>To keep your account secure (detecting suspicious login activity, enforcing sessions).</li>
         <li>To understand aggregate usage trends and improve the product.</li>
@@ -78,7 +75,6 @@
         <li><strong>The platforms you connect</strong> — only the post content, media, and schedule
         you explicitly create get sent to Mastodon, Bluesky, Meta (Facebook/Instagram/Threads),
         Telegram, Google (YouTube), TikTok, Pinterest, LinkedIn, or X, whichever you've linked.</li>
-        <li><strong>Stripe</strong>, for billing and payment processing.</li>
         <% if (typeof storageProvider !== 'undefined' && storageProvider) { %>
         <li><strong><%= storageProvider %></strong>, which stores the images and videos you upload
         (privately — they're only fetched by Postfalcon) until they're deleted as described below.</li>

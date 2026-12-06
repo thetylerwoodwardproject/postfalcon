@@ -5,7 +5,6 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sanitizeUrl } from '../lib/url.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { logger } from '../lib/logger.js';
-import { atAccountLimit } from '../middleware/planLimit.js';
 
 const router = Router();
 // "Sign In with LinkedIn using OpenID Connect" (openid/profile/email) + "Share on LinkedIn"
@@ -82,14 +81,6 @@ router.get(
     // approval-gated product) — the access token just lives for its full lifetime (~60 days),
     // then publish() starts failing with a clear error until the account is reconnected.
     const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null;
-
-    const already = await pool.query(
-      `SELECT 1 FROM social_accounts WHERE user_id = $1 AND platform = 'linkedin' AND external_account_id = $2`,
-      [req.user.id, externalId]
-    );
-    if (already.rows.length === 0 && (await atAccountLimit(req.user))) {
-      return res.redirect('/accounts?error=plan_limit');
-    }
 
     const result = await pool.query(
       `INSERT INTO social_accounts

@@ -24,13 +24,6 @@
       operatingSystem: "Web, Linux (self-hosted), Docker",
       description: `Social media scheduler for ${platformNames}. Open source (AGPL), self-hostable, with a REST API and an MCP server for AI agents.`,
       license: "https://www.gnu.org/licenses/agpl-3.0.html",
-      offers: {
-        "@type": "AggregateOffer",
-        priceCurrency: "USD",
-        lowPrice: 0,
-        highPrice: Math.max(...Object.values(plans).map((p) => p.priceUsd)),
-        offerCount: Object.values(plans).filter((p) => p.priceUsd > 0).length + 1,
-      },
     },
     {
       "@type": "Organization",
@@ -80,17 +73,12 @@
           <%= leadPlatforms %>.
         </p>
         <div class="home-hero-actions">
-          <% if (billingEnabled) { %>
-            <a href="/pricing" class="home-btn home-btn-primary">Start free trial</a>
-            <a href="https://github.com/postfalcon/postfalcon" class="home-textlink">Or self-host it free &rarr;</a>
-          <% } else { %>
+          
             <a href="/signup" class="home-btn home-btn-primary">Get started</a>
             <a href="#analytics-demo" class="home-textlink">See your analytics &rarr;</a>
-          <% } %>
+          
         </div>
-        <% if (billingEnabled) { %>
-        <p class="home-hero-note">Free for Mastodon, Bluesky and Telegram &middot; no card needed</p>
-        <% } %>
+        
 
         <div class="home-tiles">
           <% livePlatforms.forEach((p) => { %>
@@ -349,27 +337,12 @@
         </div>
         <div class="home-why-copy">
           <p class="home-overline">Why Postfalcon</p>
-          <h2 class="home-h2">Run it yourself, or let us.</h2>
-          <% if (billingEnabled) { %>
-          <p>
-            Postfalcon is open source, so you get a real choice: <a href="/pricing">start a hosted
-            trial</a> and we run it for you, no server required, or run it on your own server and
-            keep everything there.
-          </p>
-          <p>
-            Self-hosting is one command. It sets everything up with Docker, including HTTPS and
-            nightly backups, and the first account becomes the admin. Users, invites, platforms
-            and backups are all managed from the admin panel, with no config files or database
-            commands.
-          </p>
-          <a href="https://github.com/postfalcon/postfalcon" class="home-textlink">See the code on GitHub &rarr;</a>
-          <% } else { %>
+          <h2 class="home-h2">It runs on your server.</h2>
           <p>
             It&rsquo;s open source and running on this server, so your access tokens live in this
             server&rsquo;s database, not a third party&rsquo;s, and the scheduler keeps posting on
             time whether or not you&rsquo;re logged in.
           </p>
-          <% } %>
         </div>
       </div>
     </section>
@@ -420,20 +393,7 @@
       </div>
     </section>
 
-    <% if (billingEnabled) { %>
-    <section class="home-section home-pricing-teaser">
-      <h2 class="home-h2">Simple <span class="underline-mark">pricing.<svg class="underline-mark-line" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true"><path d="M5 14C70 5 150 5 210 10s70 6 105 1" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/></svg></span></h2>
-      <p class="home-hero-lead">Every plan starts with a 7-day free trial. Cancel anytime.</p>
-      <p class="home-hero-lead">Only posting to Mastodon, Bluesky or Telegram? That's free, with no card: <a href="/signup">sign up free</a>.</p>
-
-      <%- include('partials/pricing-cards', { headingTag: 'h3', loggedIn: false, currentPlan: null }) %>
-
-      <p class="pricing-footnote">
-        Prices in USD. Every plan includes cross-posting, recurring posts, the REST API and the
-        MCP server for AI agents. Change plan or cancel anytime from the billing portal.
-      </p>
-    </section>
-    <% } %>
+    
 
     <section class="home-section home-faq">
       <div class="home-band">
@@ -446,22 +406,15 @@
           </details>
           <details>
             <summary>Is my data safe?</summary>
-            <% if (billingEnabled) { %>
-            <p>Your posts and connected accounts are only ever used to publish what you schedule. They&rsquo;re never sold or shared. If you&rsquo;d rather nothing leaves your own server, self-host it: it&rsquo;s the same software.</p>
-            <% } else { %>
+            
             <p>Everything stays on this server: your posts, and the access tokens for your connected accounts, live in its own database, with no third party in the middle.</p>
-            <% } %>
+            
           </details>
           <details>
             <summary>Can I run it on my own server?</summary>
-            <p>Yes. It&rsquo;s open source (AGPL-3.0) and installs with one command on any Linux server with Docker: <code>curl -fsSL https://postfalcon.co/install.sh | sh</code>. Self-hosted, every feature is included with no plan limits. The code is on <a href="https://github.com/postfalcon/postfalcon">GitHub</a>.</p>
+            <p>Yes. It&rsquo;s open source (AGPL-3.0) and installs with one command on any Linux server with Docker: <code>curl -fsSL https://postfalcon.co/install.sh | sh</code>. Every feature is included, with no limits. The code is on <a href="https://github.com/postfalcon/postfalcon">GitHub</a>.</p>
           </details>
-          <% if (billingEnabled) { %>
-          <details>
-            <summary>Is there a free trial?</summary>
-            <p>Yes &mdash; every plan starts with a 7-day free trial. Posting to Mastodon, Bluesky and Telegram is free, with no card and no time limit. You can also run Postfalcon yourself: it&rsquo;s open source.</p>
-          </details>
-          <% } %>
+          
           <details>
             <summary>Can an AI agent run it?</summary>
             <p>Yes. There&rsquo;s a documented REST API and an MCP server reachable both as a local command (Claude Desktop, Cursor) and a remote URL (Claude.ai custom connectors sign in with OAuth; Claude Code, Cursor and other MCP clients use a bearer token).</p>
@@ -476,17 +429,15 @@
 
     <section class="home-final">
       <h2>Your next week of posts, done before lunch.</h2>
-      <% if (billingEnabled) { %>
-        <a href="/pricing" class="home-btn home-btn-primary home-btn-lg">Start your free trial</a>
-      <% } else { %>
+      
         <a href="/signup" class="home-btn home-btn-primary home-btn-lg">Get started</a>
-      <% } %>
+      
     </section>
   </main>
 
   <footer class="landing-footer">
     <span>&copy; <%= new Date().getFullYear() %> Postfalcon<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
-    <% if (billingEnabled) { %><a href="/pricing">Pricing</a><% } %>
+    
     <% if (blogEnabled) { %><a href="/blog">Blog</a><% } %>
     <a href="/api-docs">API docs</a>
     <a href="https://github.com/postfalcon/postfalcon">Source code</a>
@@ -496,7 +447,6 @@
     <a href="/signup">Sign up</a>
   </footer>
 </div>
-<script src="/billing-toggle.js?v=<%= assetVersion %>"></script>
 <script src="/landing.js?v=<%= assetVersion %>"></script>
 <%- include('partials/analytics') %>
 </body>

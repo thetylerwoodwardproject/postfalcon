@@ -12,7 +12,6 @@
     "migrate": "node db/migrate.js",
     "test": "vitest run",
     "mcp": "node mcp/server.js",
-    "stripe:setup": "node scripts/stripe-setup.js",
     "backup": "node scripts/backup.js"
   },
   "dependencies": {
@@ -41,7 +40,6 @@
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
     "sharp": "^0.33.5",
-    "stripe": "^17.5.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
@@ -10,30 +10,14 @@ import { useConfirm } from '@/components/confirm';
 import { CopyField } from '@/components/copy-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 
-// The React version of views/settings.ejs + public/settings.js.
-
-type BillingStatus = {
-  planName: string;
-  planStatus: string;
-  renewsAt: string | null;
-  cancelsAt: string | null;
-  billingConfigured: boolean;
-  hasBillingAccount: boolean;
-  capabilities: Record<string, boolean>;
-  limits: { accounts: number | null; scheduledPosts: number | null };
-  usage: { accounts: number; scheduledPosts: number };
-};
-
 type TokenStatus = { exists: boolean; created_at?: string; last_used_at?: string | null };
 type OAuthApp = { client_id: string; client_name: string | null; connected_at: string; last_used_at: string | null };
 type Webhook = { id: number; url: string; events: string[]; last_delivery_at: string | null; last_delivery_status: number | null };
-
-const ENTITLED = new Set(['active', 'trialing', 'past_due']);
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -61,89 +45,6 @@ function AccountCard({ boot }: { boot: Bootstrap }) {
           {user.hasGoogle && <Row label="Sign-in">Google{user.hasPassword ? ' + password' : ''}</Row>}
         </dl>
       </CardContent>
-    </Card>
-  );
-}
-
-// Where the subscription stands, in words (same wording as public/settings.js).
-function billingStatusLine(s: BillingStatus) {
-  if (s.cancelsAt) return `Cancelled. You keep access until ${formatDate(s.cancelsAt)}, and won't be charged again.`;
-  switch (s.planStatus) {
-    case 'trialing':
-      return s.renewsAt ? `Free trial. Your first payment is on ${formatDate(s.renewsAt)}.` : 'Free trial.';
-    case 'active':
-      return s.renewsAt ? `Renews ${formatDate(s.renewsAt)}.` : '';
-    case 'past_due':
-      return 'Your last payment failed. Update your card in Manage billing to keep publishing.';
-    case 'incomplete':
-      return 'Free plan: Mastodon, Bluesky and Telegram. Choose a plan to add other platforms (7-day free trial).';
-    case 'canceled':
-      return 'Your subscription has ended. Mastodon, Bluesky and Telegram are still free; choose a plan for the rest.';
-    default:
-      return '';
-  }
-}
-
-function useBillingStatus() {
-  return useQuery({ queryKey: ['billing-status'], queryFn: () => api<BillingStatus>('/api/billing/status') });
-}
-
-function PlanCard({ boot }: { boot: Bootstrap }) {
-  const queryClient = useQueryClient();
-  const { data: s, isPending, isError } = useBillingStatus();
-
-  // Back from Stripe Checkout: the webhook usually lands a moment after the redirect, so the
-  // first status can still be the old one. Look again shortly.
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('checkout') !== 'success') return;
-    toast.success('Subscription active, thanks!');
-    history.replaceState(null, '', location.pathname);
-    const refetch = () => queryClient.invalidateQueries({ queryKey: ['billing-status'] });
-    const timers = [setTimeout(refetch, 3000), setTimeout(refetch, 8000)];
-    return () => timers.forEach(clearTimeout);
-  }, [queryClient]);
-
-  const portal = useMutation({
-    mutationFn: () => api<{ url: string }>('/api/billing/portal', { method: 'POST' }),
-    onSuccess: ({ url }) => {
-      window.location.href = url;
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  });
-
-  let summary: string | null = null;
-  if (s && !s.billingConfigured) summary = 'Self-hosted: no limits on connected accounts or scheduled posts.';
-  else if (s && !ENTITLED.has(s.planStatus)) summary = billingStatusLine(s);
-  else if (s) {
-    const accounts = s.limits.accounts ?? 'unlimited';
-    const posts = s.limits.scheduledPosts ?? 'unlimited';
-    summary = `${s.planName} plan: ${s.usage.accounts}/${accounts} connected accounts, ${s.usage.scheduledPosts}/${posts} scheduled posts. ${billingStatusLine(s)}`.trim();
-  }
-
-  const showPortal = s?.billingConfigured && s.hasBillingAccount;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Plan</CardTitle>
-        {isPending && <Skeleton className="h-4 w-2/3" />}
-        {isError && <CardDescription>Failed to load plan details.</CardDescription>}
-        {summary && <CardDescription>{summary}</CardDescription>}
-      </CardHeader>
-      {(boot.billingEnabled || showPortal) && (
-        <CardFooter>
-          {boot.billingEnabled && (
-            <Button variant="outline" asChild>
-              <a href="/pricing">See plans</a>
-            </Button>
-          )}
-          {showPortal && (
-            <Button onClick={() => portal.mutate()} disabled={portal.isPending}>
-              {portal.isPending ? 'Opening…' : 'Manage billing'}
-            </Button>
-          )}
-        </CardFooter>
-      )}
     </Card>
   );
 }
@@ -477,9 +378,6 @@ function DeleteAccountCard({ boot }: { boot: Bootstrap }) {
 
 export default function SettingsPage() {
   const { data: boot } = useBootstrap();
-  const billing = useBillingStatus();
-  // Webhooks are a Team/Pro capability; a self-hosted server has every capability.
-  const webhooks = billing.data && (!billing.data.billingConfigured || billing.data.capabilities?.webhooks);
 
   return (
     <AppShell title="Settings">
@@ -487,9 +385,8 @@ export default function SettingsPage() {
         <>
           <AccountCard boot={boot} />
           <AppearanceCard />
-          <PlanCard boot={boot} />
           <ApiAccessCard />
-          {webhooks && <WebhooksCard />}
+          <WebhooksCard />
           <PasswordCard boot={boot} />
           <DeleteAccountCard boot={boot} />
         </>

@@ -261,21 +261,6 @@ a personal server needs.
 
 ---
 
-## Selling plans (optional)
-
-Without a Stripe key, the server is **self-hosted**: every account gets every feature, with no
-limits, and there are no pricing pages. To sell subscriptions the way postfalcon.co does:
-
-1. Set the plans and prices in [`lib/billing.js`](lib/billing.js).
-2. Put `STRIPE_SECRET_KEY` in `.env` and run `npm run stripe:setup`. With Docker:
-   `docker compose exec app npm run stripe:setup`. It creates the products, prices, customer
-   portal settings and webhook, and prints the webhook secret.
-3. Put that secret in `STRIPE_WEBHOOK_SECRET` and restart.
-
-New accounts then get a 7-day trial and pick a plan through Stripe Checkout.
-
----
-
 ## API and AI agents
 
 - REST API: documented at `/api-docs` on your server. Create a token under **Settings → API
@@ -340,9 +325,8 @@ point it at a database you care about.
    BASE_URL=http://localhost:3000
    ```
 
-   Nothing else is needed. The suite fills in placeholder keys for every social platform, runs
-   with no Stripe key (self-hosted mode; billing tests set their own), and creates the tables
-   itself by running the migrations.
+   Nothing else is needed. The suite fills in placeholder keys for every social platform and
+   creates the tables itself by running the migrations.
 
 3. Run them:
 
@@ -353,7 +337,7 @@ point it at a database you care about.
    npx vitest                                 # watch mode: re-runs on save
    ```
 
-No test talks to a real social platform, Stripe or an SMTP server: outgoing HTTP calls are
+No test talks to a real social platform or an SMTP server: outgoing HTTP calls are
 stubbed in each test and email is mocked. Test files run one at a time because they share the
 database. There's one file per route file (`routes/x.js` → `tests/x.test.js`), plus
 `tests/scheduler.test.js` for publishing; [`tests/setup.js`](tests/setup.js) is the shared setup.

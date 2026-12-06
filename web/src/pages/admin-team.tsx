@@ -16,7 +16,7 @@ import { Separator } from '@/components/ui/separator';
 
 // Admin -> Team (was Customers; the React version of views/admin-customers.ejs): find a member,
 // their details and account actions, and who may sign up (routes/admin.js /api/admin/users*,
-// /api/admin/signups, /api/admin/invites). The app isn't sold, so no plans or Stripe here.
+// /api/admin/signups, /api/admin/invites).
 
 type UserRow = { id: number; email: string; is_admin: boolean; suspended_at: string | null; created_at: string };
 type Customer = {

@@ -9,8 +9,6 @@ import { uploadMedia } from '../middleware/upload.js';
 import { storeUploadedFiles, copyMedia, deleteMedia, mediaUrl } from '../lib/storage.js';
 import { downloadAllMedia, discardStagedFiles } from '../lib/remoteMedia.js';
 import { logProductEvent } from '../lib/activityLog.js';
-import { enforceScheduledPostLimit } from '../middleware/planLimit.js';
-import { planHasCapability } from '../lib/billing.js';
 
 const router = Router();
 
@@ -273,7 +271,6 @@ router.post(
   '/',
   uploadMedia.array('media', MAX_MEDIA_PER_POST),
   validate(createPostSchema),
-  enforceScheduledPostLimit,
   asyncHandler(async (req, res) => {
     const {
       social_account_id,
@@ -292,10 +289,6 @@ router.post(
     };
 
     const requestedIds = [...new Set(social_account_ids ?? [social_account_id])];
-    if (requestedIds.length > 1 && !planHasCapability(req.user.plan, 'crossPosting')) {
-      return reject(402, { error: 'plan_capability', message: 'Cross-posting is not available on your plan.' });
-    }
-
     const owned = await pool.query(
       'SELECT id, platform FROM social_accounts WHERE id = ANY($1) AND user_id = $2',
       [requestedIds, req.user.id]
@@ -304,10 +297,6 @@ router.post(
     const platformById = new Map(owned.rows.map((r) => [r.id, r.platform]));
     if (targetIds.length === 0) {
       return reject(400, { error: 'invalid social_account_id' });
-    }
-
-    if (repeat_interval && !planHasCapability(req.user.plan, 'repeatedPosts')) {
-      return reject(402, { error: 'plan_capability', message: 'Recurring posts are not available on your plan.' });
     }
 
     if (uploaded.length + (media_urls?.length ?? 0) > MAX_MEDIA_PER_POST) {
@@ -386,14 +375,10 @@ router.post(
 router.patch(
   '/:id',
   validate(updatePostSchema),
-  enforceScheduledPostLimit,
   asyncHandler(async (req, res) => {
     const id = parseId(req, res);
     if (id === null) return;
     const { content, scheduled_for, status, repeat_interval, repeat_until } = req.body;
-    if (repeat_interval && !planHasCapability(req.user.plan, 'repeatedPosts')) {
-      return res.status(402).json({ error: 'plan_capability', message: 'Recurring posts are not available on your plan.' });
-    }
     const fields = [];
     const values = [];
     let i = 1;

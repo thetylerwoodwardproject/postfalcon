@@ -3,7 +3,6 @@ import { requirePageAuth, requireAdmin } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logPageVisit } from '../lib/activityLog.js';
 import { livePlatforms } from '../lib/platforms.js';
-import { PLANS, isEntitled, selfHosted } from '../lib/billing.js';
 import { listPosts } from '../lib/blog.js';
 import { signupGate } from '../lib/signups.js';
 import { serveWebApp } from '../lib/webApp.js';
@@ -12,7 +11,7 @@ const router = Router();
 
 // The publicly crawlable pages, in the order they should be listed — used by /sitemap.xml.
 // '/blog' only while the blog is on (res.locals.blogEnabled: ENABLE_BLOG + the public-website switch).
-const STATIC_PAGES = ['/', '/pricing', '/api-docs', '/privacy', '/terms'];
+const STATIC_PAGES = ['/', '/api-docs', '/privacy', '/terms'];
 
 function xmlEscape(value) {
   return String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
@@ -40,13 +39,9 @@ router.get(
     // that would only be refused (lib/signups.js).
     const invite = typeof req.query.invite === 'string' ? req.query.invite.slice(0, 200) : '';
     const gate = await signupGate(invite || undefined);
-    // ?plan=<plan>[-yearly] (picked on /pricing): that plan's trial and Checkout come next;
-    // without one, signing up just opens the app (free platforms, or a trial started later).
-    const planId = typeof req.query.plan === 'string' ? req.query.plan.replace(/-yearly$/, '') : '';
     res.render('signup', {
       signupBlocked: gate.ok ? null : gate.message,
       invite: gate.ok ? invite : '',
-      pickedPlan: PLANS[planId] && PLANS[planId].priceUsd > 0 ? PLANS[planId] : null,
       livePlatforms: livePlatforms(),
     });
   })
@@ -64,13 +59,13 @@ router.get('/reset-password', (req, res) => {
 
 router.get('/', (req, res) => {
   if (req.isAuthenticated()) return res.redirect('/dashboard');
-  // Public website off (Admin -> Settings; the default when self-hosted): / is just the way in.
+  // Public website off (Admin -> Settings; the default): / is just the way in.
   if (!res.locals.publicSite) return res.redirect('/login');
   const platforms = livePlatforms();
   // "Mastodon, Bluesky, …, and Pinterest", from whatever is switched on (admin Platforms page).
   const names = platforms.map((p) => p.label);
   const platformNames = names.length > 1 ? `${names.slice(0, -1).join(', ')}, and ${names.at(-1)}` : names.join('');
-  res.render('landing', { livePlatforms: platforms, platformNames, plans: PLANS, loggedIn: false });
+  res.render('landing', { livePlatforms: platforms, platformNames, loggedIn: false });
 });
 
 router.get('/api-docs', (req, res) => {
@@ -85,23 +80,8 @@ router.get('/terms', (req, res) => {
   res.render('terms', { loggedIn: req.isAuthenticated() });
 });
 
-router.get('/pricing', (req, res) => {
-  // Self-hosted mode: no plans to pick, so every "Start free trial" path (including signup's
-  // hand-off to /pricing?start=) lands on the app or on signup instead.
-  if (selfHosted()) return res.redirect(req.isAuthenticated() ? '/dashboard' : '/signup');
-  // Only treat a plan as "current" while the user is actually subscribed. Having a Stripe
-  // customer isn't enough: one is created as soon as someone clicks "Start trial", so an
-  // abandoned Checkout leaves a customer, the `standard` default and no subscription, and
-  // every plan's button must stay actionable. A subscriber changes plan in the billing
-  // portal (another Checkout would start a second subscription), so their buttons open it.
-  const subscribed = req.isAuthenticated() && Boolean(req.user.stripe_customer_id) && isEntitled(req.user);
-  res.render('pricing', {
-    plans: PLANS,
-    loggedIn: req.isAuthenticated(),
-    subscribed,
-    currentPlan: subscribed ? req.user.plan : null,
-  });
-});
+// Nothing is sold any more; old links to the pricing page land on sign-up or the app.
+router.get('/pricing', (req, res) => res.redirect(301, req.isAuthenticated() ? '/dashboard' : '/signup'));
 
 // The logged-in app is the React front end (web/, served by lib/webApp.js): the same page for
 // every path below, which then draws the right screen.
@@ -123,7 +103,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const blogEnabled = res.locals.blogEnabled;
     const posts = blogEnabled ? await listPosts() : [];
-    const pages = res.locals.publicSite ? STATIC_PAGES : STATIC_PAGES.filter((p) => p !== '/' && p !== '/pricing');
+    const pages = res.locals.publicSite ? STATIC_PAGES : STATIC_PAGES.filter((p) => p !== '/');
     const base = process.env.BASE_URL;
     const urls = [
       ...pages.map((loc) => ({ loc, lastmod: null })),

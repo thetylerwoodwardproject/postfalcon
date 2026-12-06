@@ -1,7 +1,7 @@
 ---
 title: "How to Schedule Posts on Bluesky"
 slug: how-to-schedule-posts-on-bluesky
-description: "Schedule Bluesky posts ahead of time with an app password: what to set up, what a scheduled post can include, and how to send the same post to Mastodon too. Free on Postfalcon."
+description: "Schedule Bluesky posts ahead of time with an app password: what to set up, what a scheduled post can include, and how to send the same post to Mastodon too."
 date: 2026-11-18
 author: nathan
 tags: ["Guides", "Platforms"]
@@ -9,8 +9,7 @@ heroGradient: ["#0560ff", "#4f9bff"]
 ---
 
 If you post on Bluesky regularly, you've probably wanted to write a few posts in one sitting and
-have them go out over the week. Here's how to do that with Postfalcon, step by step. Scheduling
-to Bluesky is free on postfalcon.co, with no card needed.
+have them go out over the week. Here's how to do that with Postfalcon, step by step.
 
 ## What you need first: an app password
 
@@ -71,9 +70,7 @@ repeat daily, weekly or monthly instead of writing it again each time. See
 
 ## What it costs
 
-Bluesky, Mastodon and Telegram are free on postfalcon.co, for up to 5 accounts across the
-three, including cross-posting and repeating posts. The paid plans add the platforms that charge
-or review apps (Threads, LinkedIn, Pinterest, YouTube, TikTok and more). Postfalcon is also
-open source, so you can [run it on your own server](https://github.com/postfalcon/postfalcon) instead.
+Nothing. Postfalcon is open source and runs on your own server, with every feature included
+and no limits on accounts or posts.
 
 [Start scheduling Bluesky posts →](/signup)

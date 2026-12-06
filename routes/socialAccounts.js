@@ -7,7 +7,6 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { deleteMedia } from '../lib/storage.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { PLATFORMS, PLATFORM_IDS, getAdapter } from '../lib/platforms.js';
-import { enforceAccountLimit } from '../middleware/planLimit.js';
 
 const router = Router();
 
@@ -44,7 +43,6 @@ router.get(
 router.post(
   '/',
   validate(createAccountSchema),
-  enforceAccountLimit,
   asyncHandler(async (req, res) => {
     const { platform, display_name, external_account_id, access_token, refresh_token } = req.body;
     const { connect } = PLATFORMS[platform];

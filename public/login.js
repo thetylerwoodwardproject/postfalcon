@@ -64,8 +64,6 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
       body: JSON.stringify({ email: form.email.value, password: form.password.value }),
     });
     if (res.ok) {
-      // Log in straight to the app. Plan selection / payment happens in the signup flow,
-      // not on every login.
       window.location.href = afterLogin || '/dashboard';
       return;
     }

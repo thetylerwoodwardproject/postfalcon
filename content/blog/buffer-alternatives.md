@@ -51,10 +51,9 @@ A few things that are true of Postfalcon specifically, for whoever this decision
 - **A real [REST API](/api-docs) and [MCP server](/blog/connect-any-ai-agent)** — posts can be
   created and managed by a script or an AI agent, not just through the dashboard.
 - **[Cross-posting](/blog/cross-posting-to-multiple-platforms) and
-  [recurring posts](/blog/recurring-social-media-posts)** built into every plan, not gated to the
-  top tier.
-- **No free tier** — every plan is paid, starting with a 7-day trial. Worth knowing going in if
-  you're comparing against a tool with a permanent free plan.
+  [recurring posts](/blog/recurring-social-media-posts)** built in, not gated to a top tier.
+- **No plans or tiers** — it's open source and runs on your own server, so every feature is
+  included with no limits.
 
 The honest answer is that the right tool depends on what's actually missing from your current
 one — this is meant as a starting point for that comparison, not a claim that one size fits all.

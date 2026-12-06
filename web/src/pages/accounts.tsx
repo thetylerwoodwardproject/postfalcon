@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
 import { ACCOUNTS_KEY, useSocialAccounts } from '@/lib/accounts';
-import { useBootstrap } from '@/lib/bootstrap';
 import { connectionIssue, PLATFORM_META, type SocialAccount } from '@/lib/platforms';
 import { AppShell } from '@/components/app-shell';
 import { AccountAvatar, PlatformGlyph } from '@/components/account-avatar';
@@ -27,7 +26,7 @@ type ConnectPlatform = {
   connectPath?: string;
   hint?: string;
 };
-type ConnectOptions = { platforms: ConnectPlatform[]; enabledIds: string[]; lockedIds: string[] };
+type ConnectOptions = { platforms: ConnectPlatform[]; enabledIds: string[] };
 type Boards = { boards: { id: string; name: string; usable: boolean }[]; selected_board_id: string | null };
 
 const link = 'font-medium text-primary underline underline-offset-4';
@@ -344,17 +343,13 @@ function PlaceholderConnect({ stubs }: { stubs: ConnectPlatform[] }) {
 }
 
 function ConnectOptionsSection({ options }: { options: ConnectOptions }) {
-  const { data: boot } = useBootstrap();
-  const { platforms, enabledIds, lockedIds } = options;
-  const isLocked = (id: string) => lockedIds.includes(id);
-  const isOn = (id: string) => enabledIds.includes(id) && !isLocked(id);
+  const { platforms, enabledIds } = options;
+  const isOn = (id: string) => enabledIds.includes(id);
   const fbOn = isOn('facebook');
   const igOn = isOn('instagram');
-  const locked = lockedIds.map((id) => platforms.find((p) => p.id === id)).filter((p): p is ConnectPlatform => !!p);
-  const oauth = platforms.filter((p) => p.connect === 'oauth' && p.connectPath && p.id !== 'facebook' && !isLocked(p.id));
+  const oauth = platforms.filter((p) => p.connect === 'oauth' && p.connectPath && p.id !== 'facebook');
   const stubs = platforms.filter((p) => p.status === 'stub' && p.connect === 'manual');
   const unsupported = platforms.filter((p) => p.status === 'unsupported');
-  const lapsed = boot?.planBanner === 'lapsed';
   const fbLabel = fbOn && igOn ? 'Facebook & Instagram' : fbOn ? 'Facebook' : 'Instagram';
 
   return (
@@ -399,28 +394,6 @@ function ConnectOptionsSection({ options }: { options: ConnectOptions }) {
             </Button>
           </ConnectCard>
         ))}
-        {locked.length > 0 && (
-          <ConnectCard id="connect-paid" title="With a paid plan">
-            <Hint>
-              {lapsed
-                ? 'Renew your plan to connect these again. Your Mastodon, Bluesky and Telegram accounts keep working either way.'
-                : 'Your free plan covers Mastodon, Bluesky and Telegram. Try any paid plan free for 7 days to add these too.'}
-            </Hint>
-            <div className="flex flex-wrap gap-2">
-              {locked.map((p) => (
-                <span key={p.id} className="inline-flex items-center gap-2 rounded-md border px-2 py-1 text-sm">
-                  <span className="flex size-5 items-center justify-center rounded text-white" style={{ background: p.color }}>
-                    <PlatformGlyph platform={p.id} className="size-3" />
-                  </span>
-                  {p.label}
-                </span>
-              ))}
-            </div>
-            <Button asChild className="sm:justify-self-start">
-              <a href="/pricing">{lapsed ? 'See plans' : 'Start free trial'}</a>
-            </Button>
-          </ConnectCard>
-        )}
         {stubs.length > 0 && <PlaceholderConnect stubs={stubs} />}
         {unsupported.length > 0 && (
           <ConnectCard title="Not yet available">
@@ -445,12 +418,7 @@ function useConnectErrors() {
   useEffect(() => {
     const error = new URLSearchParams(location.search).get('error');
     if (!error) return;
-    if (error === 'plan_limit') {
-      toast.error(
-        "Not connected: this platform needs a plan (Mastodon, Bluesky and Telegram are free), or your plan's channel limit was reached. Start a free trial or upgrade.",
-        { action: { label: 'See plans', onClick: () => (window.location.href = '/pricing') } }
-      );
-    } else if (error === 'facebook_no_pages') {
+    if (error === 'facebook_no_pages') {
       toast.error("Facebook didn't share any Pages. Connect again and tick at least one Page (and its Instagram account) when Facebook asks which to allow.");
     }
     history.replaceState(null, '', location.pathname);

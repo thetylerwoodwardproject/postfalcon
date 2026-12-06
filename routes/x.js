@@ -5,7 +5,6 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sanitizeUrl } from '../lib/url.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { logger } from '../lib/logger.js';
-import { atAccountLimit } from '../middleware/planLimit.js';
 import { X_API, basicAuthHeader } from '../lib/platforms/x.js';
 
 // X OAuth 2.0 Authorization Code flow with PKCE (required by X, like TikTok's). The platform is
@@ -77,14 +76,6 @@ router.get(
     const me = (await meRes.json().catch(() => ({}))).data;
     if (!me?.id) {
       return res.status(502).send('X did not return a usable account profile.');
-    }
-
-    const already = await pool.query(
-      `SELECT 1 FROM social_accounts WHERE user_id = $1 AND platform = 'x' AND external_account_id = $2`,
-      [req.user.id, me.id]
-    );
-    if (already.rows.length === 0 && (await atAccountLimit(req.user))) {
-      return res.redirect('/accounts?error=plan_limit');
     }
 
     const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null;

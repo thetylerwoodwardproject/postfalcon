@@ -5,7 +5,6 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { sanitizeUrl } from '../lib/url.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { logger } from '../lib/logger.js';
-import { limitsForPlan } from '../lib/billing.js';
 import { isPlatformEnabled } from '../lib/platforms.js';
 
 const router = Router();
@@ -111,37 +110,12 @@ router.get(
       return res.redirect('/accounts?error=facebook_no_pages');
     }
 
-    // Reconnecting an account already on the books just refreshes its token, so it's always
-    // allowed; brand-new accounts are capped by the user's plan. Track a running count so
-    // one callback can't blow past the limit by connecting many Pages at once.
-    const accountCap = limitsForPlan(req.user.plan).accounts;
-    const { rows: currentAccounts } = await pool.query(
-      'SELECT platform, external_account_id FROM social_accounts WHERE user_id = $1',
-      [req.user.id]
-    );
-    const known = new Set(currentAccounts.map((r) => `${r.platform}:${r.external_account_id}`));
-    let accountCount = currentAccounts.length;
-    let skippedAny = false;
-
-    function reserveSlot(platform, externalId) {
-      const key = `${platform}:${externalId}`;
-      if (known.has(key)) return true;
-      if (accountCap !== Infinity && accountCount >= accountCap) {
-        skippedAny = true;
-        return false;
-      }
-      known.add(key);
-      accountCount += 1;
-      return true;
-    }
-
     // Facebook and Instagram share this flow but can be switched on/off separately (admin
     // Platforms page): only connect the ones that are on.
     const facebookOn = isPlatformEnabled('facebook');
     const instagramOn = isPlatformEnabled('instagram');
     for (const page of pages) {
       if (facebookOn) {
-        if (!reserveSlot('facebook', page.id)) continue;
         await upsertSocialAccount({
           userId: req.user.id,
           platform: 'facebook',
@@ -159,7 +133,6 @@ router.get(
       if (!igRes.ok) continue;
       const { instagram_business_account: igAccount } = await igRes.json();
       if (!igAccount) continue;
-      if (!reserveSlot('instagram', igAccount.id)) continue;
 
       const igInfoRes = await fetch(
         `https://graph.facebook.com/${GRAPH_VERSION}/${igAccount.id}?fields=username,profile_picture_url&access_token=${encodeURIComponent(page.access_token)}`
@@ -176,7 +149,7 @@ router.get(
       });
     }
 
-    res.redirect(skippedAny ? '/accounts?error=plan_limit' : '/accounts');
+    res.redirect('/accounts');
   })
 );
 

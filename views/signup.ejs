@@ -14,20 +14,9 @@
 <%- include('partials/platform-icons') %>
 <%- include('partials/site-header') %>
 <%
-  // Heading, line under it and button text: a plan picked on /pricing leads to that plan's
-  // trial and Checkout; otherwise the account opens straight into the app (routes/pages.js).
-  let heading = 'Create your account';
-  let sub = '';
-  let submitLabel = 'Create account';
-  if (billingEnabled && pickedPlan) {
-    heading = 'Start your free trial';
-    sub = `7 days free on ${pickedPlan.name}. You'll add a card next, and can cancel anytime.`;
-    submitLabel = 'Continue to payment';
-  } else if (billingEnabled) {
-    heading = 'Create your free account';
-    sub = 'Free for Mastodon, Bluesky and Telegram, with no card. Try any paid plan free for 7 days whenever you like.';
-    submitLabel = 'Create free account';
-  }
+  const heading = 'Create your account';
+  const sub = '';
+  const submitLabel = 'Create account';
   const platformCount = livePlatforms.length;
 %>
 <div class="auth-split">
@@ -90,7 +79,7 @@
     </div>
 
     <p class="auth-trust">
-      Open source<% if (billingEnabled) { %> &middot; Cancel anytime<% } %> &middot; We never see your social media passwords
+      Open source &middot; We never see your social media passwords
     </p>
   </aside>
 </div>

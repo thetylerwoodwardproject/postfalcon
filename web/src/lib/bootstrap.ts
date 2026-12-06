@@ -15,9 +15,7 @@ export type Bootstrap = {
   siteName: string;
   logoUrl: string | null;
   domain: string | null;
-  billingEnabled: boolean;
   emailEnabled: boolean;
-  planBanner: 'start' | 'lapsed' | null;
 };
 
 export function useBootstrap() {
