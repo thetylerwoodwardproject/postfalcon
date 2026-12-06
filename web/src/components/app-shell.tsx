@@ -25,7 +25,8 @@ import { SPA_PATHS } from '@/lib/routes';
 import { connectionIssue } from '@/lib/platforms';
 import { useSocialAccounts } from '@/lib/accounts';
 import { cn } from '@/lib/utils';
-import { AccountAvatar } from '@/components/account-avatar';
+import { PlatformIcon } from '@/components/platform-icon';
+import { platformName } from '@/lib/posts';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
@@ -117,7 +118,8 @@ function SidebarAccounts({ onNavigate }: { onNavigate?: () => void }) {
               aria-current={active === String(a.id) ? 'page' : undefined}
               className={menuButton}
             >
-              <AccountAvatar account={a} className="size-7" />
+              <PlatformIcon platform={a.platform} />
+              <span className="sr-only">{platformName(a.platform)}:</span>
               <span className="min-w-0 flex-1 truncate" title={a.display_name}>{a.display_name}</span>
               {issue && (
                 <span

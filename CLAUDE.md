@@ -85,7 +85,9 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      is that platform's publish adapter (only for status:'live'). Adding a platform =
                      one registry entry (+ an adapter for a live one), not edits scattered across
                      routes/scheduler/views. web/src/lib/platforms.ts's PLATFORM_META mirrors badge/color
-                     and web/src/lib/platform-glyphs.ts has the brand marks for the app;
+                     and web/src/lib/platform-glyphs.ts has the brand marks for the app (the sidebar
+                     instead uses Font Awesome's monochrome brand icons, components/platform-icon.tsx, to sit
+                     beside its lucide icons);
                      views/partials/platform-icons.ejs is the same marks as an SVG sprite (landing, signup).
                      YouTube/TikTok are video-only and use short-lived OAuth tokens — their adapters
                      refresh via lib/platforms/oauthRefresh.js (needs refresh_token + token_expires_at,
@@ -229,7 +231,8 @@ public/csrf.js       Loaded before the page script on EJS pages that POST. Expos
                      lazily fetched from GET /api/csrf-token and cached in memory.
 public/theme-init.js Stamps data-theme / data-accent on <html> before paint, on every page (EJS and React)
 public/style.css     The EJS pages' stylesheet, CSS custom properties for theming, BEM-ish flat class names.
-                     Still holds rules for the old in-app EJS pages, unused since the React cutover.
+                     Only the public/auth pages use it (the old in-app rules were pruned after the React
+                     cutover); the React app's styles live in web/src/index.css.
 web/                 The React app for every logged-in page — see "React front end" below
 lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
                      (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
@@ -506,7 +509,7 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - **New social platform?** Add/adjust its entry in `lib/platforms.js` (`status`, `connect`, badge/color). For a
   `live` one: write `lib/platforms/<id>.js` exporting `publish(post) -> platformPostId`, add the connect flow
   (OAuth router, or a `/api/<platform>/connect` token route like `routes/telegram.js`), mirror badge/color into
-  `web/src/lib/platforms.ts`'s `PLATFORM_META` (and its mark into `platform-glyphs.ts`), and add a bespoke connect
+  `web/src/lib/platforms.ts`'s `PLATFORM_META` (its mark into `platform-glyphs.ts`, its Font Awesome icon into `components/platform-icon.tsx`), and add a bespoke connect
   form in `web/src/pages/accounts.tsx` if `connect` isn't `oauth`/`manual`. If the composer needs per-post choices
   for it (like TikTok/YouTube), that's a panel in `web/src/components/composer/` with its rules tested there. Tests: `tests/<platform>.test.js` for the connect route + a posting case in
   `tests/scheduler.test.js`. Widen the `social_accounts.platform` CHECK in a new migration if the id is new.
