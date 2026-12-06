@@ -67,9 +67,9 @@ export function AppLink({ href, ...props }: React.ComponentProps<'a'> & { href: 
 
 // The radio tower mark (public/favicon.svg), or the logo an admin uploaded in its place.
 function BrandMark({ logoUrl }: { logoUrl: string | null }) {
-  if (logoUrl) return <img src={logoUrl} alt="" className="size-8 shrink-0 rounded-lg object-cover" />;
+  if (logoUrl) return <img src={logoUrl} alt="" className="size-8! shrink-0 rounded-lg object-cover" />;
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className="size-8 shrink-0">
+    <svg viewBox="0 0 40 40" aria-hidden="true" className="size-8! shrink-0">
       <rect width="40" height="40" rx="9" fill="#1f2430" />
       <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
         <path d="M13.8 34 20 16.5 26.2 34M20 16.5v-3M16.9 25.3h6.2M15.4 29.7h9.2" />

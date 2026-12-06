@@ -567,24 +567,20 @@ export default function AdminOverviewPage() {
         </Button>
       }
     >
-      <AlertsSection />
       {error && <p className="text-sm text-destructive">Failed to load the overview: {errorMessage(error)}</p>}
-      {!data && !error && <Skeleton className="h-64 w-full" />}
-      {data && (
-        <>
-          <SetupSection setup={data.setup} />
-          <SchedulerSection s={data.scheduler} />
-        </>
-      )}
-      <BackupsSection />
-      <EmailSection />
+      {/* The quick status checks side by side, then the longer sections full width. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-3 lg:gap-6">
+        <AlertsSection />
+        {data ? <SchedulerSection s={data.scheduler} /> : !error && <Skeleton className="h-40 w-full" />}
+        <VersionSection />
+      </div>
+      {data && <SetupSection setup={data.setup} />}
       {data && <PublishingSection p={data.publishing} />}
-      <VersionSection />
-      {data && (
-        <>
-          <StorageSection s={data.storage} />
-        </>
-      )}
+      <BackupsSection />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2 lg:gap-6">
+        <EmailSection />
+        {data && <StorageSection s={data.storage} />}
+      </div>
     </AppShell>
   );
 }
