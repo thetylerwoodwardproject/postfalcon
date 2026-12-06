@@ -312,10 +312,24 @@ body.dark-canvas .auth-card {
   font-size: 0.9rem;
 }
 
+/* A plain bulleted list: the base ul/li rules make boxed flex rows, which this isn't. */
 .oauth-scope ul {
+  display: block;
+  list-style: disc;
   margin: 0;
   padding-left: 1.2rem;
   line-height: 1.6;
+}
+
+.oauth-scope li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.oauth-scope li + li {
+  margin-top: var(--space-1);
 }
 
 .oauth-actions {
@@ -325,6 +339,29 @@ body.dark-canvas .auth-card {
 
 .oauth-actions button {
   flex: 1;
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The card is committed-dark, so the secondary button can't follow the site theme's colours. */
+.dark-canvas .oauth-scope li::marker {
+  color: var(--home-on-ink-dim);
+}
+
+.dark-canvas .oauth-scope a {
+  color: var(--accent);
+}
+
+.dark-canvas .oauth-actions .btn-secondary {
+  background: transparent;
+  color: var(--home-on-ink);
+  border-color: var(--home-ink-border);
+}
+
+.dark-canvas .oauth-actions .btn-secondary:hover {
+  border-color: var(--accent);
+  color: var(--home-on-ink);
 }
 
 .auth-card-head {
@@ -880,14 +917,18 @@ body.dark-canvas .auth-split .auth-card {
   color: var(--color-primary-text);
 }
 
+/* On a phone the links drop to their own row when they don't fit beside the brand (with
+   Pricing and Blog shown they don't), rather than running off the side of the screen. */
 @media (max-width: 560px) {
   .site-header-inner {
     padding: var(--space-3) var(--space-4);
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
+    flex-wrap: wrap;
   }
 
   .site-nav {
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-4);
+    flex-wrap: wrap;
   }
 }
 
@@ -2697,7 +2738,12 @@ body.dark-canvas .auth-split .auth-card {
   color: var(--home-on-ink-dim);
 }
 
-/* soft accent glow behind the pricing headline, like .home-hero::before */
+/* soft accent glow behind the pricing headline, like .home-hero::before. It's wider than a
+   phone, so the page clips it sideways (clip, not hidden, so nothing becomes a scroll box). */
+.pricing-page {
+  overflow-x: clip;
+}
+
 .pricing-page .pricing-hero {
   position: relative;
 }
