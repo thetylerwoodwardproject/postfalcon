@@ -304,9 +304,12 @@ function syncAccountSelection() {
 // One tab per selected channel, each laid out roughly the way that platform shows a post:
 // a 16:9 player for YouTube, a 9:16 frame for TikTok, media-first for Instagram/Pinterest,
 // and a feed post for everything else. Text past a platform's character limit is
-// highlighted, and a platform that needs media it doesn't have yet says so. Media comes
-// from the files picked in this session or, when editing, the post's existing media.
+// highlighted, and a platform that needs media it doesn't have yet says so. Media is the
+// post's existing media (when editing) followed by the files picked in this session.
+// editingMedia: the post's saved media still kept, each with an editable altText.
+// removedMediaIds: saved media the user took off, deleted from the server on save.
 let editingMedia = [];
+let removedMediaIds = [];
 let previewAccountId = null;
 
 document.addEventListener(
@@ -326,9 +329,14 @@ document.addEventListener(
 );
 
 function composerMediaItems() {
-  return selectedMedia.length
-    ? selectedMedia.map((m) => ({ url: m.previewUrl, video: m.file.type.startsWith('video/') }))
-    : editingMedia.map((m) => ({ url: m.url, video: m.media_type === 'video' }));
+  return [
+    ...editingMedia.map((m) => ({ url: m.url, video: m.media_type === 'video' })),
+    ...selectedMedia.map((m) => ({ url: m.previewUrl, video: m.file.type.startsWith('video/') })),
+  ];
+}
+
+function composerHasVideo() {
+  return composerMediaItems().some((m) => m.video);
 }
 
 function previewMediaEl(item, { controls = true } = {}) {
@@ -687,7 +695,7 @@ function tiktokPublishProblem() {
     return 'You need to indicate if your content promotes yourself, a third party, or both.';
   }
   if (!tiktokEls.durationWarning.hidden) return tiktokEls.durationWarning.textContent;
-  if (!editingPostId && !selectedMedia.some((m) => m.file.type.startsWith('video/'))) {
+  if (!composerHasVideo()) {
     return 'TikTok posts need a video attached.';
   }
   return null;
@@ -766,7 +774,7 @@ function youtubePublishProblem() {
   if (/[<>]/.test(title)) return "YouTube titles can't contain < or >.";
   if (!youtubeEls.privacy.value) return 'Choose who can see the video on YouTube.';
   if (!youtubeKidsValue()) return 'Tell YouTube whether this video is made for kids.';
-  if (!editingPostId && !selectedMedia.some((m) => m.file.type.startsWith('video/'))) {
+  if (!composerHasVideo()) {
     return 'YouTube posts need a video attached.';
   }
   return null;
@@ -865,41 +873,57 @@ const mediaUploadLabel = document.getElementById('media-upload-label');
 
 let selectedMedia = [];
 
-function renderMediaPreview() {
-  mediaPreviewGrid.innerHTML = selectedMedia
-    .map(
-      (item, i) => `
+function mediaCount() {
+  return editingMedia.length + selectedMedia.length;
+}
+
+// One tile per media item: the post's saved media first (data-source="saved"), then the files
+// picked in this session (data-source="new"). Both can be removed and given alt text.
+function mediaTileHtml(source, i, { url, video, altText }) {
+  return `
     <div class="media-preview-item">
       <div class="media-preview-thumb">
-        ${
-          item.file.type.startsWith('video/')
-            ? `<video src="${item.previewUrl}" muted></video>`
-            : `<img src="${item.previewUrl}" alt="">`
-        }
-        <button type="button" class="media-remove" data-index="${i}" aria-label="Remove">&times;</button>
+        ${video ? `<video src="${escapeHtml(url)}" muted></video>` : `<img src="${escapeHtml(url)}" alt="">`}
+        <button type="button" class="media-remove" data-source="${source}" data-index="${i}" aria-label="Remove">&times;</button>
       </div>
-      <input type="text" class="media-alt-input" data-index="${i}" placeholder="Alt text (optional)" value="${escapeHtml(item.altText)}">
+      <input type="text" class="media-alt-input" data-source="${source}" data-index="${i}" placeholder="Alt text (optional)" value="${escapeHtml(altText)}">
     </div>
-  `
-    )
-    .join('');
+  `;
+}
+
+function renderMediaPreview() {
+  mediaPreviewGrid.innerHTML = [
+    ...editingMedia.map((m, i) =>
+      mediaTileHtml('saved', i, { url: m.url, video: m.media_type === 'video', altText: m.altText })
+    ),
+    ...selectedMedia.map((item, i) =>
+      mediaTileHtml('new', i, { url: item.previewUrl, video: item.file.type.startsWith('video/'), altText: item.altText })
+    ),
+  ].join('');
 
   mediaPreviewGrid.querySelectorAll('.media-remove').forEach((btn) => {
     btn.addEventListener('click', () => {
       const i = Number(btn.dataset.index);
-      URL.revokeObjectURL(selectedMedia[i].previewUrl);
-      selectedMedia.splice(i, 1);
+      if (btn.dataset.source === 'saved') {
+        removedMediaIds.push(editingMedia[i].id);
+        editingMedia.splice(i, 1);
+      } else {
+        URL.revokeObjectURL(selectedMedia[i].previewUrl);
+        selectedMedia.splice(i, 1);
+      }
+      composerDirty = true;
       renderMediaPreview();
     });
   });
 
   mediaPreviewGrid.querySelectorAll('.media-alt-input').forEach((input) => {
     input.addEventListener('input', () => {
-      selectedMedia[Number(input.dataset.index)].altText = input.value;
+      const list = input.dataset.source === 'saved' ? editingMedia : selectedMedia;
+      list[Number(input.dataset.index)].altText = input.value;
     });
   });
 
-  mediaUploadLabel.style.display = selectedMedia.length >= MAX_MEDIA_PER_POST ? 'none' : '';
+  mediaUploadLabel.style.display = mediaCount() >= MAX_MEDIA_PER_POST ? 'none' : '';
   updateTikTokState();
   updatePostPreview();
 }
@@ -911,7 +935,7 @@ function resetMediaPreview() {
 }
 
 mediaInput.addEventListener('change', () => {
-  const remaining = MAX_MEDIA_PER_POST - selectedMedia.length;
+  const remaining = MAX_MEDIA_PER_POST - mediaCount();
   const files = Array.from(mediaInput.files).slice(0, remaining);
   if (mediaInput.files.length > remaining) {
     showToast(`You can attach up to ${MAX_MEDIA_PER_POST} files per post.`, 'warning');
@@ -1202,6 +1226,46 @@ async function loadDrafts() {
 
 let editingPostId = null;
 
+function setEditingMedia(media) {
+  editingMedia = (media || []).map((m) => ({ ...m, altText: m.alt_text || '' }));
+}
+
+// Applies the edit dialog's media changes to the saved post: removals, alt text changes, then
+// new uploads. Runs before the post itself is saved, so a "post now" never goes out with
+// half its media. Local state is updated as each step succeeds, so retrying after a failure
+// doesn't repeat what already went through.
+async function saveMediaChanges(postId) {
+  while (removedMediaIds.length) {
+    await apiJson(`/api/v1/posts/${postId}/media/${removedMediaIds[0]}`, { method: 'DELETE' });
+    removedMediaIds.shift();
+  }
+  for (const m of editingMedia) {
+    const altText = m.altText.trim();
+    if (altText === (m.alt_text || '')) continue;
+    const saved = await apiJson(`/api/v1/posts/${postId}/media/${m.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ alt_text: altText || null }),
+    });
+    m.alt_text = saved.alt_text;
+  }
+  if (selectedMedia.length) {
+    const body = new FormData();
+    selectedMedia.forEach((item) => body.append('media', item.file));
+    body.set('alt_texts', JSON.stringify(selectedMedia.map((item) => item.altText)));
+    const updated = await apiUpload(`/api/v1/posts/${postId}/media`, body, (pct) => {
+      postDialogSubmitBtn.textContent = `Uploading… ${pct}%`;
+    });
+    // Keep any alt text typed into saved items that hasn't been sent yet.
+    const typed = new Map(editingMedia.map((m) => [m.id, m.altText]));
+    setEditingMedia(updated.media);
+    editingMedia.forEach((m) => {
+      if (typed.has(m.id)) m.altText = typed.get(m.id);
+    });
+    resetMediaPreview();
+  }
+}
+
 function openPostDialog(prefillDate) {
   if (!hasAccounts) {
     showToast('Connect a social account before scheduling a post.', 'warning', '/accounts');
@@ -1212,8 +1276,6 @@ function openPostDialog(prefillDate) {
   document.getElementById('post-dialog-delete').hidden = true;
   document.getElementById('account-picker').classList.remove('locked');
   document.getElementById('crosspost-hint').hidden = false;
-  document.getElementById('media-edit-hint').hidden = true;
-  mediaUploadLabel.style.display = '';
 
   const form = document.getElementById('post-dialog-form');
   form.reset();
@@ -1225,6 +1287,7 @@ function openPostDialog(prefillDate) {
   }
 
   editingMedia = [];
+  removedMediaIds = [];
   resetMediaPreview();
 
   const scheduleMode = prefillDate ? 'schedule' : 'draft';
@@ -1258,30 +1321,9 @@ function openEditDialog(post) {
 
   document.getElementById('post-content').value = post.content;
 
-  editingMedia = post.media || [];
+  setEditingMedia(post.media);
+  removedMediaIds = [];
   resetMediaPreview();
-  mediaUploadLabel.style.display = 'none';
-  if (post.media && post.media.length > 0) {
-    mediaPreviewGrid.innerHTML = post.media
-      .map(
-        (m) => `
-      <div class="media-preview-item">
-        <div class="media-preview-thumb">
-          ${
-            m.media_type === 'video'
-              ? `<video src="${escapeHtml(m.url)}" muted></video>`
-              : `<img src="${escapeHtml(m.url)}" alt="${escapeHtml(m.alt_text || '')}">`
-          }
-        </div>
-      </div>
-    `
-      )
-      .join('');
-    document.getElementById('media-edit-hint').hidden = false;
-  } else {
-    mediaPreviewGrid.innerHTML = '<p class="media-empty">No media attached</p>';
-    document.getElementById('media-edit-hint').hidden = true;
-  }
 
   const scheduleMode = post.scheduled_for ? 'schedule' : 'draft';
   document.querySelectorAll('.schedule-option').forEach((b) => {
@@ -1459,6 +1501,7 @@ postDialogForm.addEventListener(
         ...(youtubeOptions ? { youtube_options: youtubeOptions } : {}),
       };
       try {
+        await saveMediaChanges(editingPostId);
         const updated = await apiJson(`/api/v1/posts/${editingPostId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },

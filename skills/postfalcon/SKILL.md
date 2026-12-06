@@ -79,6 +79,14 @@ curl -s -X POST "$BASE/api/v1/posts" -H "$AUTH" \
 
 `alt_texts` is a JSON array matching the files in order (optional, but good practice).
 
+Media that's already online can be passed by URL instead, in a JSON body or as `-F media_urls=...`;
+Postfalcon downloads it (public addresses only). `alt_texts` then covers uploaded files first, then URLs:
+
+```bash
+curl -s -X POST "$BASE/api/v1/posts" -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"social_account_id": 3, "content": "New on the blog", "media_urls": ["https://example.com/cover.jpg"], "alt_texts": ["Blog cover art"]}'
+```
+
 One account returns the post object; several return `{ "crosspost_group_id", "posts": [...] }`:
 one post per account, each with its own `id` and `status`.
 
@@ -107,6 +115,14 @@ curl -s "$BASE/api/v1/posts/42" -H "$AUTH"
 curl -s -X PATCH "$BASE/api/v1/posts/42" -H "$AUTH" -H "Content-Type: application/json" \
   -d '{"scheduled_for": "2026-12-06T08:00:00Z"}'                 # also: content, status ("canceled" stops it), publish_now
 curl -s -X DELETE "$BASE/api/v1/posts/42" -H "$AUTH"             # permanent: confirm with the user first
+```
+
+Change the media on a post that hasn't started publishing (the post's `media` array has each item's `id`):
+
+```bash
+curl -s -X POST "$BASE/api/v1/posts/42/media" -H "$AUTH" -F "media=@/path/to/extra.jpg"   # or JSON {"media_urls": [...]}; appended, max 10 per post
+curl -s -X PATCH "$BASE/api/v1/posts/42/media/7" -H "$AUTH" -H "Content-Type: application/json" -d '{"alt_text": "New description"}'
+curl -s -X DELETE "$BASE/api/v1/posts/42/media/7" -H "$AUTH"
 ```
 
 A `failed` post has an `error_message` saying why. To retry, fix the cause, then PATCH it with a new

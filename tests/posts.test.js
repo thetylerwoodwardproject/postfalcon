@@ -1,10 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import http from 'node:http';
 import request from 'supertest';
 import fs from 'node:fs';
 import path from 'node:path';
 import app from '../app.js';
 import { uploadDir } from '../middleware/upload.js';
 import { pool } from '../db/pool.js';
+import { isPublicAddress } from '../lib/remoteMedia.js';
 
 async function loginNewUser() {
   const client = request.agent(app);
@@ -613,5 +615,210 @@ describe('youtube options', () => {
       other: { x: 1 },
       youtube: { title: 'New title', privacy_status: 'public', made_for_kids: true },
     });
+  });
+});
+
+async function draftWithImage(client, altText = 'first') {
+  const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+  const post = await client
+    .post('/api/v1/posts')
+    .field('social_account_id', String(account.body.id))
+    .field('content', 'has media')
+    .field('alt_texts', JSON.stringify([altText]))
+    .attach('media', Buffer.from('fake-image-bytes'), 'first.jpg');
+  expect(post.status).toBe(201);
+  return post.body;
+}
+
+describe('editing post media', () => {
+  it('appends uploaded files after the existing media, with alt text', async () => {
+    const client = await loginNewUser();
+    const post = await draftWithImage(client);
+
+    const res = await client
+      .post(`/api/v1/posts/${post.id}/media`)
+      .field('alt_texts', JSON.stringify(['', 'a clip']))
+      .attach('media', Buffer.from('more-image-bytes'), 'second.png')
+      .attach('media', Buffer.from('fake-video-bytes'), 'clip.mp4');
+
+    expect(res.status).toBe(201);
+    expect(res.body.id).toBe(post.id);
+    expect(res.body.media.map((m) => m.position)).toEqual([0, 1, 2]);
+    expect(res.body.media.map((m) => m.media_type)).toEqual(['image', 'image', 'video']);
+    expect(res.body.media.map((m) => m.alt_text)).toEqual(['first', null, 'a clip']);
+  });
+
+  it('adds media to a post that had none', async () => {
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+    const post = await client.post('/api/v1/posts').send({ social_account_id: account.body.id, content: 'text only' });
+
+    const res = await client.post(`/api/v1/posts/${post.body.id}/media`).attach('media', Buffer.from('x'), 'a.jpg');
+    expect(res.status).toBe(201);
+    expect(res.body.media).toHaveLength(1);
+    expect(res.body.media[0].position).toBe(0);
+  });
+
+  it('rejects a request with no media, and going past 10 per post', async () => {
+    const client = await loginNewUser();
+    const post = await draftWithImage(client);
+
+    const empty = await client.post(`/api/v1/posts/${post.id}/media`).send({});
+    expect(empty.status).toBe(400);
+
+    let req = client.post(`/api/v1/posts/${post.id}/media`);
+    for (let i = 0; i < 10; i++) req = req.attach('media', Buffer.from(`img-${i}`), `img${i}.jpg`);
+    const tooMany = await req;
+    expect(tooMany.status).toBe(400);
+    const after = await client.get(`/api/v1/posts/${post.id}`);
+    expect(after.body.media).toHaveLength(1);
+  });
+
+  it("refuses to change media on a published post, and 404s someone else's post", async () => {
+    const client = await loginNewUser();
+    const post = await draftWithImage(client);
+    await pool.query("UPDATE posts SET status = 'posted' WHERE id = $1", [post.id]);
+
+    const add = await client.post(`/api/v1/posts/${post.id}/media`).attach('media', Buffer.from('x'), 'a.jpg');
+    expect(add.status).toBe(409);
+    expect(add.body.error).toBe('post_not_editable');
+    const remove = await client.delete(`/api/v1/posts/${post.id}/media/${post.media[0].id}`);
+    expect(remove.status).toBe(409);
+
+    const before = fs.readdirSync(uploadDir).length;
+    const other = await loginNewUser();
+    const res = await other.post(`/api/v1/posts/${post.id}/media`).attach('media', Buffer.from('x'), 'b.jpg');
+    expect(res.status).toBe(404);
+    expect(fs.readdirSync(uploadDir).length).toBe(before);
+    expect((await other.delete(`/api/v1/posts/${post.id}/media/${post.media[0].id}`)).status).toBe(404);
+  });
+
+  it('updates alt text on one media item', async () => {
+    const client = await loginNewUser();
+    const post = await draftWithImage(client);
+
+    const res = await client.patch(`/api/v1/posts/${post.id}/media/${post.media[0].id}`).send({ alt_text: 'a dog' });
+    expect(res.status).toBe(200);
+    expect(res.body.alt_text).toBe('a dog');
+
+    const cleared = await client.patch(`/api/v1/posts/${post.id}/media/${post.media[0].id}`).send({ alt_text: '' });
+    expect(cleared.body.alt_text).toBeNull();
+  });
+
+  it('removes one media item and its file', async () => {
+    const client = await loginNewUser();
+    const post = await draftWithImage(client);
+    const filePath = path.join(uploadDir, path.basename(post.media[0].url));
+    expect(fs.existsSync(filePath)).toBe(true);
+
+    const res = await client.delete(`/api/v1/posts/${post.id}/media/${post.media[0].id}`);
+    expect(res.status).toBe(204);
+    expect(fs.existsSync(filePath)).toBe(false);
+    expect((await client.get(`/api/v1/posts/${post.id}`)).body.media).toHaveLength(0);
+    expect((await client.delete(`/api/v1/posts/${post.id}/media/${post.media[0].id}`)).status).toBe(404);
+  });
+});
+
+describe('media_urls', () => {
+  let server;
+  let origin;
+
+  beforeAll(async () => {
+    server = http.createServer((req, res) => {
+      if (req.url === '/cat.png') {
+        res.writeHead(200, { 'Content-Type': 'image/png' });
+        return res.end('png-bytes');
+      }
+      if (req.url === '/clip') {
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+        return res.end('octet-bytes');
+      }
+      if (req.url === '/moved') {
+        res.writeHead(302, { Location: '/cat.png' });
+        return res.end();
+      }
+      if (req.url === '/page') {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        return res.end('<html></html>');
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    origin = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterAll(async () => {
+    await new Promise((resolve) => server.close(resolve));
+    delete process.env.MEDIA_URL_ALLOW_PRIVATE;
+  });
+
+  it('downloads media named by URL on create, after uploaded files, following a redirect', async () => {
+    process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+
+    const post = await client
+      .post('/api/v1/posts')
+      .field('social_account_id', String(account.body.id))
+      .field('content', 'mixed media')
+      .field('media_urls', JSON.stringify([`${origin}/moved`]))
+      .field('alt_texts', JSON.stringify(['uploaded', 'from a url']))
+      .attach('media', Buffer.from('fake-image-bytes'), 'up.jpg');
+
+    expect(post.status).toBe(201);
+    expect(post.body.media).toHaveLength(2);
+    expect(post.body.media[1].alt_text).toBe('from a url');
+    expect(post.body.media[1].url).toMatch(/\.png$/);
+    const stored = fs.readFileSync(path.join(uploadDir, path.basename(post.body.media[1].url)), 'utf8');
+    expect(stored).toBe('png-bytes');
+  });
+
+  it('takes media_urls in a JSON body, and on the add-media route', async () => {
+    process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+    const post = await client
+      .post('/api/v1/posts')
+      .send({ social_account_id: account.body.id, content: 'json', media_urls: [`${origin}/cat.png`] });
+    expect(post.status).toBe(201);
+    expect(post.body.media).toHaveLength(1);
+
+    // An octet-stream answer only passes when the URL's file name says it's media (this one has
+    // no extension); an HTML page and a 404 are refused too.
+    const octet = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: [`${origin}/clip`] });
+    expect(octet.status).toBe(400);
+    const page = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: [`${origin}/page`] });
+    expect(page.status).toBe(400);
+    expect(page.body.error).toMatch(/not an image or video/);
+    const missing = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: [`${origin}/nope.png`] });
+    expect(missing.status).toBe(400);
+
+    const added = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: `${origin}/cat.png` });
+    expect(added.status).toBe(201);
+    expect(added.body.media).toHaveLength(2);
+  });
+
+  it('refuses URLs on private or loopback addresses', async () => {
+    delete process.env.MEDIA_URL_ALLOW_PRIVATE;
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+
+    for (const url of [`${origin}/cat.png`, `http://localhost:${new URL(origin).port}/cat.png`, 'http://169.254.169.254/x.png', 'file:///etc/passwd']) {
+      const res = await client
+        .post('/api/v1/posts')
+        .send({ social_account_id: account.body.id, content: 'nope', media_urls: [url] });
+      expect(res.status, url).toBe(400);
+    }
+    expect((await client.get('/api/v1/posts')).body).toHaveLength(0);
+  });
+
+  it('classifies addresses', () => {
+    for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.1', '172.20.0.1', '169.254.169.254', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '0.0.0.0', '100.64.0.1']) {
+      expect(isPublicAddress(ip), ip).toBe(false);
+    }
+    for (const ip of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111', '::ffff:8.8.8.8']) {
+      expect(isPublicAddress(ip), ip).toBe(true);
+    }
   });
 });

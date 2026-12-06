@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -49,6 +51,17 @@ async function connectMcpClient(token) {
   return client;
 }
 
+const ALL_TOOLS = [
+  'add_post_media',
+  'create_post',
+  'delete_post',
+  'get_analytics_summary',
+  'list_accounts',
+  'list_posts',
+  'remove_post_media',
+  'update_post',
+].sort();
+
 function toolJson(result) {
   return JSON.parse(result.content[0].text);
 }
@@ -60,7 +73,7 @@ describe('mcp server', () => {
     try {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual(
-        ['create_post', 'delete_post', 'get_analytics_summary', 'list_accounts', 'list_posts', 'update_post'].sort()
+        ALL_TOOLS
       );
     } finally {
       await client.close();
@@ -123,6 +136,60 @@ describe('mcp server', () => {
       expect(afterDelete).toHaveLength(0);
     } finally {
       await client.close();
+    }
+  }, 20000);
+
+  it('attaches media from a local file and base64 data, then adds and removes media', async () => {
+    const { agent, token } = await createUserWithToken('mcp-media@example.com');
+    const account = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@mcp' });
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-mcp-'));
+    const filePath = path.join(dir, 'photo.png');
+    fs.writeFileSync(filePath, 'local-png-bytes');
+
+    const client = await connectMcpClient(token);
+    try {
+      const post = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: {
+            social_account_id: String(account.body.id),
+            content: 'with pictures',
+            media: [
+              { file_path: filePath, alt_text: 'from disk' },
+              { data: Buffer.from('inline-bytes').toString('base64'), mime_type: 'image/jpeg' },
+            ],
+          },
+        })
+      );
+      expect(post.media.map((m) => m.alt_text)).toEqual(['from disk', null]);
+      expect(post.media[0].url).toMatch(/\.png$/);
+
+      const added = toolJson(
+        await client.callTool({
+          name: 'add_post_media',
+          arguments: {
+            post_id: String(post.id),
+            media: [{ data: Buffer.from('video').toString('base64'), mime_type: 'video/mp4', alt_text: 'clip' }],
+          },
+        })
+      );
+      expect(added.media.map((m) => m.media_type)).toEqual(['image', 'image', 'video']);
+
+      await client.callTool({
+        name: 'remove_post_media',
+        arguments: { post_id: String(post.id), media_id: String(added.media[0].id) },
+      });
+      const [after] = toolJson(await client.callTool({ name: 'list_posts', arguments: {} }));
+      expect(after.media.map((m) => m.alt_text)).toEqual([null, 'clip']);
+
+      const bad = await client.callTool({
+        name: 'add_post_media',
+        arguments: { post_id: String(post.id), media: [{ data: 'aGk=' }] },
+      });
+      expect(bad.isError).toBe(true);
+    } finally {
+      await client.close();
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   }, 20000);
 
@@ -218,7 +285,7 @@ describe('remote MCP endpoint (Streamable HTTP)', () => {
     try {
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual(
-        ['create_post', 'delete_post', 'get_analytics_summary', 'list_accounts', 'list_posts', 'update_post'].sort()
+        ALL_TOOLS
       );
 
       const created = await client.callTool({
@@ -234,6 +301,43 @@ describe('remote MCP endpoint (Streamable HTTP)', () => {
       await client.callTool({ name: 'delete_post', arguments: { post_id: String(post.id) } });
       const after = toolJson(await client.callTool({ name: 'list_posts', arguments: {} }));
       expect(after).toHaveLength(0);
+    } finally {
+      await client.close();
+    }
+  }, 20000);
+
+  it("doesn't offer file_path remotely, since that would read the server's own disk", async () => {
+    const { agent, token } = await createUserWithToken('mcp-http-media@example.com');
+    const account = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@http' });
+    const client = await connectRemoteMcpClient(token);
+    try {
+      const { tools } = await client.listTools();
+      const create = tools.find((t) => t.name === 'create_post');
+      const itemProps = create.inputSchema.properties.media.items.properties;
+      expect(Object.keys(itemProps)).toEqual(expect.arrayContaining(['url', 'data', 'alt_text']));
+      expect(itemProps.file_path).toBeUndefined();
+
+      const sneaky = await client.callTool({
+        name: 'create_post',
+        arguments: {
+          social_account_id: String(account.body.id),
+          content: 'nope',
+          media: [{ file_path: '/etc/passwd', mime_type: 'image/png' }],
+        },
+      });
+      expect(sneaky.isError).toBe(true);
+
+      const post = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: {
+            social_account_id: String(account.body.id),
+            content: 'small inline image',
+            media: [{ data: Buffer.from('tiny').toString('base64'), mime_type: 'image/gif' }],
+          },
+        })
+      );
+      expect(post.media).toHaveLength(1);
     } finally {
       await client.close();
     }
@@ -268,7 +372,7 @@ describe('remote MCP endpoint (Streamable HTTP)', () => {
     const client = await connectRemoteMcpClient(accessToken);
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(6);
+      expect(tools).toHaveLength(ALL_TOOLS.length);
       const accounts = toolJson(await client.callTool({ name: 'list_accounts', arguments: {} }));
       expect(accounts).toEqual([]);
     } finally {
