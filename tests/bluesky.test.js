@@ -143,4 +143,11 @@ describe('bluesky link and hashtag facets', () => {
   it('returns no facets for plain text', () => {
     expect(detectFacets('hello bluesky')).toEqual([]);
   });
+
+  it('keeps a port as part of the link', () => {
+    expect(covered('Try http://example.com:8080/path and example.com:3000.')).toEqual([
+      { text: 'http://example.com:8080/path', $type: 'app.bsky.richtext.facet#link', uri: 'http://example.com:8080/path' },
+      { text: 'example.com:3000', $type: 'app.bsky.richtext.facet#link', uri: 'https://example.com:3000' },
+    ]);
+  });
 });

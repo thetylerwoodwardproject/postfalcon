@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { firstUrl, overflowAt, postLength, shortUrl, tokenize } from '@/lib/post-text';
-import { RichCaption } from '@/components/composer/rich-text';
+import { LinkCard, RichCaption } from '@/components/composer/rich-text';
+import { textRules } from '@/lib/post-text';
 
 const EPISODE = 'https://podcast.id10t.fm/2664033/episodes/20228667-how-radio-gets-audio-to-the-tower-over-fiber';
 
@@ -66,5 +67,18 @@ describe('preview caption', () => {
   it('highlights what runs past the limit', () => {
     const { container } = render(<RichCaption platform="bluesky" content="abcdef" limit={4} />);
     expect(container.querySelector('mark')).toHaveTextContent('ef');
+  });
+});
+
+describe('link card', () => {
+  it('draws the Bluesky card the adapter now attaches', () => {
+    expect(textRules('bluesky').card).toBe('bluesky');
+    render(
+      <LinkCard
+        platform="bluesky"
+        preview={{ url: EPISODE, domain: 'podcast.id10t.fm', siteName: null, title: 'Audio over fiber', description: 'Lit vs. dark.', image: null, largeImage: false }}
+      />
+    );
+    expect(screen.getByTestId('link-card')).toHaveTextContent('Audio over fiberLit vs. dark.podcast.id10t.fm');
   });
 });
