@@ -5637,6 +5637,7 @@ dialog#post-dialog .pv-tab.active {
 
 .pv-square {
   aspect-ratio: 1;
+  margin: 0 auto;
 }
 
 .pv-tt-frame {
@@ -5660,10 +5661,24 @@ dialog#post-dialog .pv-tab.active {
 }
 
 .pv-tt-frame video,
-.pv-tt-frame img,
+.pv-tt-frame img {
+  object-fit: cover;
+}
+
+/* The frame takes the media's shape (fitMediaFrames in dashboard.js); contain keeps the whole
+   photo or video in view in the meantime and over an Instagram photo's blurred backdrop. */
 .pv-square video,
 .pv-square img {
+  position: relative;
+  object-fit: contain;
+}
+
+.pv-square .pv-backdrop {
+  position: absolute;
+  inset: 0;
   object-fit: cover;
+  filter: blur(14px) brightness(0.7);
+  transform: scale(1.1);
 }
 
 .pv-yt-frame .pv-placeholder,
@@ -5751,6 +5766,13 @@ dialog#post-dialog .pv-tab.active {
   height: 100%;
   max-height: 320px;
   object-fit: cover;
+}
+
+/* A single photo or video shows whole, in its own shape (a 9:16 video stays tall), the way
+   the feed shows it, rather than cropped to fill the box. */
+.pv-grid-1 .pv-grid-item img,
+.pv-grid-1 .pv-grid-item video {
+  object-fit: contain;
 }
 
 .pv-grid-more {
