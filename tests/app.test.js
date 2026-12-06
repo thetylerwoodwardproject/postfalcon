@@ -99,7 +99,7 @@ describe('serving the React front end', () => {
 
   it('serves the built app for each page that moved to React, uncached', async () => {
     const client = await signupAndLogin('spa@example.com');
-    for (const page of ['/settings', '/accounts', '/analytics']) {
+    for (const page of ['/dashboard', '/settings', '/accounts', '/analytics']) {
       const res = await client.get(page);
       expect(res.status).toBe(200);
       expect(res.text).toContain('<div id="root">');

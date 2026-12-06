@@ -44,7 +44,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{options.title ?? 'Are you sure?'}</AlertDialogTitle>
-            <AlertDialogDescription>{message}</AlertDialogDescription>
+            <AlertDialogDescription className="whitespace-pre-line break-words">{message}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{options.cancelText ?? 'Cancel'}</AlertDialogCancel>

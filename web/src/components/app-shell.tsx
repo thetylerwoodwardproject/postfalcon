@@ -95,6 +95,9 @@ function GroupLabel({ children }: { children: ReactNode }) {
 
 function SidebarAccounts({ onNavigate }: { onNavigate?: () => void }) {
   const { data, isPending, isError } = useSocialAccounts();
+  // On the dashboard an account link filters it to that account; clicking it again clears that.
+  const { pathname, search } = useLocation();
+  const active = pathname === '/dashboard' ? new URLSearchParams(search).get('account') : null;
   return (
     <div className="grid">
       <GroupLabel>Connected accounts</GroupLabel>
@@ -105,11 +108,13 @@ function SidebarAccounts({ onNavigate }: { onNavigate?: () => void }) {
         {data?.map((a) => {
           const issue = connectionIssue(a);
           return (
-            <a
+            <AppLink
               key={a.id}
-              href={`/dashboard?account=${a.id}`}
+              href={active === String(a.id) ? '/dashboard' : `/dashboard?account=${a.id}`}
               onClick={onNavigate}
               title={issue === 'reconnect' ? 'Needs reconnecting' : undefined}
+              data-active={active === String(a.id)}
+              aria-current={active === String(a.id) ? 'page' : undefined}
               className={menuButton}
             >
               <AccountAvatar account={a} className="size-7" />
@@ -120,7 +125,7 @@ function SidebarAccounts({ onNavigate }: { onNavigate?: () => void }) {
                   aria-label={issue === 'reconnect' ? 'Needs reconnecting' : 'Expiring soon'}
                 />
               )}
-            </a>
+            </AppLink>
           );
         })}
       </div>
@@ -268,7 +273,7 @@ export function AppShell({
   children,
 }: {
   title: string;
-  wide?: boolean;
+  wide?: boolean | 'full';
   actions?: ReactNode;
   children: ReactNode;
 }) {
@@ -353,7 +358,7 @@ export function AppShell({
           </header>
 
           <main className="min-w-0 flex-1 px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6">
-            <div className={cn('mx-auto grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-6', wide ? 'max-w-6xl' : 'max-w-3xl')}>
+            <div className={cn('mx-auto grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-6', wide === 'full' ? 'max-w-[96rem]' : wide ? 'max-w-6xl' : 'max-w-3xl')}>
               <Banners boot={boot} />
               {children}
             </div>
