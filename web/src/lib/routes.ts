@@ -3,6 +3,7 @@
 // docs/react-migration-plan.md adds its pages here, in routes/pages.js (serveWebApp) and in
 // main.tsx.
 export const SPA_PATHS = new Set([
+  '/dashboard',
   '/settings',
   '/accounts',
   '/analytics',

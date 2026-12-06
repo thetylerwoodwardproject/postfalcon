@@ -76,8 +76,12 @@ describe('"Finish setting up your server" checklist', () => {
     const { client, userId } = await loginNewUser();
     expect((await client.get('/dashboard')).text).not.toContain('id="admin-setup"');
     expect((await client.post('/api/onboarding/admin/dismiss')).status).toBe(404);
+    expect((await client.get('/api/onboarding')).body.adminSetup).toBeNull();
 
     await pool.query('UPDATE users SET is_admin = true WHERE id = $1', [userId]);
+    const { adminSetup } = (await client.get('/api/onboarding')).body;
+    expect(adminSetup).toMatchObject({ show: true, dismissed: false });
+    expect(adminSetup.steps).toContainEqual({ id: 'signups', done: false });
     const page = (await client.get('/dashboard')).text;
     expect(page).toContain('id="admin-setup"');
     expect(page).toContain('Choose who can sign up');
@@ -98,5 +102,6 @@ describe('"Finish setting up your server" checklist', () => {
     await pool.query('UPDATE users SET is_admin = true WHERE id = $1', [userId]);
     expect((await client.post('/api/onboarding/admin/dismiss')).status).toBe(204);
     expect((await client.get('/dashboard')).text).not.toContain('id="admin-setup"');
+    expect((await client.get('/api/onboarding')).body.adminSetup).toMatchObject({ dismissed: true, show: false });
   });
 });

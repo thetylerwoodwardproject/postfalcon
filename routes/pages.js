@@ -111,6 +111,7 @@ router.get('/pricing', (req, res) => {
 router.get(
   '/dashboard',
   requirePageAuth,
+  serveWebApp,
   asyncHandler(async (req, res) => {
     res.render('dashboard', {
       email: req.user.email,

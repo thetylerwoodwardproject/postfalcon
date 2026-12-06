@@ -62,3 +62,38 @@ export async function api<T = unknown>(path: string, { json, headers, ...options
 export function errorMessage(err: unknown) {
   return err instanceof Error ? err.message : String(err);
 }
+
+// A multipart POST with upload progress (fetch can't report it), for posts with media. Same
+// CSRF / 401 / error handling as api().
+export async function apiUpload<T = unknown>(path: string, body: FormData, onProgress?: (percent: number) => void): Promise<T> {
+  const token = await getCsrfToken();
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', path);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('x-csrf-token', token);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onerror = () => reject(new ApiError('Upload failed. Check your connection and try again.', 0));
+    xhr.onload = () => {
+      if (xhr.status === 401) {
+        window.location.href = '/login';
+        reject(new ApiError('Signed out', 401));
+        return;
+      }
+      let data: Record<string, unknown> = {};
+      try {
+        data = JSON.parse(xhr.responseText || '{}');
+      } catch {
+        // not JSON (a proxy's error page): fall through to the status message
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T);
+      else {
+        const error = typeof data.error === 'string' ? data.error : undefined;
+        reject(new ApiError((data.message as string) || error || `Upload failed (${xhr.status})`, xhr.status, error));
+      }
+    };
+    xhr.send(body);
+  });
+}
