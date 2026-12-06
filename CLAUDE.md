@@ -262,7 +262,7 @@ tests/               vitest + supertest, one file per resource, run against a re
 ## React front end (web/, in progress)
 
 The logged-in pages are being rebuilt in React, phase by phase, per `docs/react-migration-plan.md` (each phase its
-own PR; public/auth pages stay EJS). Moved so far: **Settings** (phase 1). `web/` is its own npm package: Vite +
+own PR; public/auth pages stay EJS). Moved so far: **Settings** (phase 1), **Accounts** and **Analytics** (phase 2). `web/` is its own npm package: Vite +
 React 19 + TypeScript, Tailwind v4, shadcn/ui components hand-copied into `web/src/components/ui/` (the shadcn
 registry isn't reachable from every dev environment; they're plain source, ours to edit), TanStack Query, React
 Router, Sonner. `npm run build` (root) installs and builds it into `web/dist`; deploy.sh and the Dockerfile's `web`
@@ -274,7 +274,8 @@ stage run it.
 - Moving a page: add its path to `web/src/lib/routes.ts` (`SPA_PATHS`, decides in-app vs full-page links), a
   `<Route>` in `web/src/main.tsx`, and `serveWebApp` on its route. Delete its EJS view/script only at cutover (phase 5).
 - Startup data: `GET /api/app/bootstrap` (routes/app.js) replaces what EJS got from res.locals (user, siteName,
-  logoUrl, billingEnabled, emailEnabled, planBanner). Every page renders inside `components/app-shell.tsx`:
+  logoUrl, billingEnabled, emailEnabled, planBanner); `GET /api/app/connect-options` is the Accounts page's
+  platforms/enabledIds/lockedIds. Pages are lazy-loaded chunks (main.tsx); Analytics charts with Recharts. Every page renders inside `components/app-shell.tsx`:
   always-dark sidebar from `md` up, a top bar + slide-out Sheet menu on phones.
 - Same rules as the EJS front end, carried over: API calls through `web/src/lib/api.ts` `api()` (CSRF header on
   writes, 401 -> /login); `toast` (sonner) and `useConfirm()` (components/confirm.tsx), never native
@@ -282,7 +283,8 @@ stage run it.
   `dark:` variant follows `data-theme`, set by public/theme-init.js, same localStorage key); no inline scripts
   (the CSP is unchanged, and Vite's build emits none); fonts are bundled (`@fontsource-variable/geist`), never a CDN.
 - Mobile first: phone widths must not scroll sideways; inputs are 16px on phones (no iOS zoom); buttons 40px tall
-  on phones. Check a new page at an iPhone viewport as well as desktop.
+  on phones. A grid that holds wide content (a table) needs `grid-cols-[minmax(0,1fr)]`, or the content's min-width
+  stretches the page; wide tables scroll inside their card, or become a card list under `sm`. Check a new page at an iPhone viewport as well as desktop.
 - Tests: `npm --prefix web test` (Vitest + Testing Library, jsdom); `npm --prefix web run typecheck`.
 
 ## Conventions to keep consistent

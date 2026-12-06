@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import {
   BarChart3Icon,
   CalendarDaysIcon,
@@ -20,7 +20,8 @@ import { toast } from 'sonner';
 import { api, errorMessage, getCsrfToken } from '@/lib/api';
 import { useBootstrap, type Bootstrap } from '@/lib/bootstrap';
 import { SPA_PATHS } from '@/lib/routes';
-import { connectionIssue, type SocialAccount } from '@/lib/platforms';
+import { connectionIssue } from '@/lib/platforms';
+import { useSocialAccounts } from '@/lib/accounts';
 import { cn } from '@/lib/utils';
 import { AccountAvatar } from '@/components/account-avatar';
 import { Button } from '@/components/ui/button';
@@ -102,10 +103,7 @@ async function logOut() {
 }
 
 function SidebarAccounts({ onNavigate }: { onNavigate?: () => void }) {
-  const { data, isPending, isError } = useQuery({
-    queryKey: ['social-accounts'],
-    queryFn: () => api<SocialAccount[]>('/api/v1/social-accounts'),
-  });
+  const { data, isPending, isError } = useSocialAccounts();
   return (
     <div className="grid gap-1">
       <div className="px-3 pb-1 text-xs font-medium tracking-wide text-sidebar-muted uppercase">Connected accounts</div>
@@ -234,7 +232,7 @@ function Banners({ boot }: { boot: Bootstrap }) {
 
 // Every React page sits inside this: the always-dark sidebar from md up, and on phones a top
 // bar whose menu button slides the same sidebar in.
-export function AppShell({ title, children }: { title: string; children: ReactNode }) {
+export function AppShell({ title, wide = false, children }: { title: string; wide?: boolean; children: ReactNode }) {
   const { data: boot, isError, error } = useBootstrap();
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname } = useLocation();
@@ -290,7 +288,7 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
       </Sheet>
 
       <main className="min-w-0 flex-1 px-4 pt-4 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 md:px-8 md:pt-8">
-        <div className="mx-auto grid max-w-3xl gap-4">
+        <div className={cn('mx-auto grid grid-cols-[minmax(0,1fr)] gap-4', wide ? 'max-w-6xl' : 'max-w-3xl')}>
           <Banners boot={boot} />
           <h1 className="hidden text-2xl font-semibold tracking-tight md:block">{title}</h1>
           {children}

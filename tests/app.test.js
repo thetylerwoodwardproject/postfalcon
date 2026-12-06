@@ -46,6 +46,39 @@ describe('GET /api/app/bootstrap', () => {
   });
 });
 
+describe('GET /api/app/connect-options', () => {
+  it("lists the platforms this server offers, none locked on a self-hosted server", async () => {
+    const client = await signupAndLogin('connect-options@example.com');
+    const res = await client.get('/api/app/connect-options');
+    expect(res.status).toBe(200);
+    const ids = res.body.platforms.map((p) => p.id);
+    expect(ids).toEqual(expect.arrayContaining(['mastodon', 'bluesky', 'telegram', 'youtube', 'tiktok']));
+    expect(res.body.enabledIds).toEqual(expect.arrayContaining(['mastodon', 'youtube']));
+    expect(res.body.lockedIds).toEqual([]);
+    // Nothing secret in the platform entries: just what the connect buttons need.
+    expect(Object.keys(res.body.platforms[0]).sort()).toEqual(
+      expect.arrayContaining(['id', 'label', 'color', 'status', 'connect'])
+    );
+  });
+
+  it('locks the paid platforms for an account without a plan when billing is on', async () => {
+    const client = await signupAndLogin('connect-options-free@example.com');
+    await pool.query("UPDATE users SET plan_status = 'incomplete' WHERE email = 'connect-options-free@example.com'");
+    process.env.STRIPE_SECRET_KEY = 'sk_test_connect_options';
+    try {
+      const res = await client.get('/api/app/connect-options');
+      expect(res.body.lockedIds).toEqual(expect.arrayContaining(['youtube', 'tiktok']));
+      expect(res.body.lockedIds).not.toContain('mastodon');
+    } finally {
+      delete process.env.STRIPE_SECRET_KEY;
+    }
+  });
+
+  it('needs a login', async () => {
+    expect((await request(app).get('/api/app/connect-options')).status).toBe(401);
+  });
+});
+
 describe('serving the React front end', () => {
   const saved = process.env.WEB_APP_DIST;
   let dist;
@@ -63,12 +96,14 @@ describe('serving the React front end', () => {
     fs.rmSync(dist, { recursive: true, force: true });
   });
 
-  it('serves the built app for a page that moved to React, uncached', async () => {
+  it('serves the built app for each page that moved to React, uncached', async () => {
     const client = await signupAndLogin('spa@example.com');
-    const res = await client.get('/settings');
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('<div id="root">');
-    expect(res.headers['cache-control']).toBe('no-cache');
+    for (const page of ['/settings', '/accounts', '/analytics']) {
+      const res = await client.get(page);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('<div id="root">');
+      expect(res.headers['cache-control']).toBe('no-cache');
+    }
   });
 
   it('still sends a logged-out visitor to /login', async () => {
