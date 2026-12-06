@@ -37,6 +37,8 @@ If the platform the user wants isn't in the account list, tell them to connect i
 3. **Never guess account ids.** List accounts first and match by platform and name.
 4. If unsure, save a **draft** (omit `scheduled_for`). The user can review it in the web app.
 5. TikTok's rules require the user to choose a post's privacy level themselves: ask, never pick one.
+   When they've said who should see it ("post it publicly"), pass that (`PUBLIC_TO_EVERYONE`, or
+   `public` for YouTube) — the MCP tools `create_post`/`update_post` take the same options.
 
 ## List connected accounts
 

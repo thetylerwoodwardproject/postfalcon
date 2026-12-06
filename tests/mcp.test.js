@@ -193,6 +193,75 @@ describe('mcp server', () => {
     }
   }, 20000);
 
+  it('passes TikTok and YouTube privacy settings through create_post and update_post', async () => {
+    const { token } = await createUserWithToken('mcp-platform-options@example.com');
+    const { rows } = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+       SELECT id, p.platform, p.name, p.ext, 'tok'
+       FROM users, (VALUES ('tiktok', '@tk', 'open-tk'), ('youtube', 'Channel', 'yt-chan')) AS p(platform, name, ext)
+       WHERE email = 'mcp-platform-options@example.com'
+       RETURNING id, platform`
+    );
+    const tiktokId = rows.find((r) => r.platform === 'tiktok').id;
+    const youtubeId = rows.find((r) => r.platform === 'youtube').id;
+
+    const client = await connectMcpClient(token);
+    try {
+      const tk = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: {
+            social_account_id: String(tiktokId),
+            content: 'for everyone',
+            tiktok_options: { privacy_level: 'PUBLIC_TO_EVERYONE', allow_comment: true },
+          },
+        })
+      );
+      expect(tk.platform_options.tiktok).toEqual({
+        privacy_level: 'PUBLIC_TO_EVERYONE',
+        allow_comment: true,
+        allow_duet: false,
+        allow_stitch: false,
+        brand_organic: false,
+        brand_content: false,
+      });
+
+      // With media the tool sends multipart, where the settings travel as a JSON string.
+      const yt = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: {
+            social_account_id: String(youtubeId),
+            content: 'a video',
+            media: [{ data: Buffer.from('video').toString('base64'), mime_type: 'video/mp4' }],
+            youtube_options: { privacy_status: 'public', title: 'My video' },
+          },
+        })
+      );
+      expect(yt.platform_options.youtube).toEqual({ privacy_status: 'public', title: 'My video', made_for_kids: false });
+
+      const updated = toolJson(
+        await client.callTool({
+          name: 'update_post',
+          arguments: { post_id: String(tk.id), tiktok_options: { privacy_level: 'FOLLOWER_OF_CREATOR' } },
+        })
+      );
+      expect(updated.platform_options.tiktok.privacy_level).toBe('FOLLOWER_OF_CREATOR');
+
+      const bad = await client.callTool({
+        name: 'create_post',
+        arguments: {
+          social_account_id: String(tiktokId),
+          content: 'nope',
+          tiktok_options: { privacy_level: 'SELF_ONLY', brand_content: true },
+        },
+      });
+      expect(bad.isError).toBe(true);
+    } finally {
+      await client.close();
+    }
+  }, 20000);
+
   it('get_analytics_summary wraps the real analytics endpoint', async () => {
     const { token } = await createUserWithToken('mcp-analytics@example.com');
     const client = await connectMcpClient(token);
