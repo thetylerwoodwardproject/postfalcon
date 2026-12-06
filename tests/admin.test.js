@@ -223,8 +223,10 @@ describe('admin overview', () => {
     try {
       const res = await admin.get('/api/admin/overview');
       expect(res.body.storage.bucketQuotaBytes).toBe(250 * 1024 ** 3);
-      vi.stubEnv('S3_QUOTA_GB', 'lots');
-      expect((await admin.get('/api/admin/overview')).body.storage.bucketQuotaBytes).toBeNull();
+      vi.stubEnv('S3_QUOTA_GB', '250GB');
+      const bad = (await admin.get('/api/admin/overview')).body;
+      expect(bad.storage.bucketQuotaBytes).toBeNull();
+      expect(bad.setup.checks.find((c) => c.title === "S3_QUOTA_GB isn't a size")).toBeTruthy();
     } finally {
       vi.unstubAllEnvs();
     }
