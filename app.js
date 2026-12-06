@@ -49,6 +49,8 @@ import billingRouter from './routes/billing.js';
 import billingWebhookRouter from './routes/billingWebhook.js';
 import webhooksRouter from './routes/webhooks.js';
 import { requireAuth, requireAdmin } from './middleware/auth.js';
+import { webAppAssets } from './lib/webApp.js';
+import appRouter from './routes/app.js';
 import { requireCapability } from './middleware/planLimit.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 
@@ -139,6 +141,8 @@ app.use(['/og-image.png', '/images'], (req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: isProduction ? '7d' : '5m' }));
+// The React front end's built JS/CSS/fonts (lib/webApp.js).
+app.use('/app-assets', webAppAssets());
 // Uploaded media that isn't on local disk: streamed from the S3 bucket when S3_BUCKET is set
 // (lib/storage.js), otherwise falls through to the 404 handler as before.
 app.use('/uploads', uploadsRouter);
@@ -297,6 +301,7 @@ app.use('/api/linkedin', requireAuth, platformGate('linkedin'), linkedinRouter);
 app.use('/api/x', requireAuth, platformGate('x'), xRouter);
 app.use('/api/billing', requireAuth, billingRouter);
 app.use('/api/onboarding', requireAuth, onboardingRouter);
+app.use('/api/app', requireAuth, appRouter);
 app.use('/api/oauth', oauthSessionRouter);
 app.use('/api/v1/social-accounts', requireAuth, apiLimiter, socialAccountsRouter);
 app.use('/api/v1/posts', requireAuth, apiLimiter, postsRouter);

@@ -28,6 +28,10 @@ for (const key of [
   process.env[key] ||= `test-${key.toLowerCase()}`;
 }
 
+// The server-rendered pages are what the suite tests, so a local `npm run build` of the React
+// front end (web/dist) must not change them. tests/app.test.js points this at a fake build.
+process.env.WEB_APP_DIST = path.join(__dirname, 'no-web-build');
+
 vi.mock('../lib/mailer.js', () => ({
   sendMail: vi.fn().mockResolvedValue(undefined),
   sendTestMail: vi.fn(async (to) => ({ from: 'test@example.com', to, response: '250 OK (mocked)' })),

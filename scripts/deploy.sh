@@ -4,6 +4,8 @@ set -euo pipefail
 
 git pull origin main
 npm install --omit=dev
+# The React front end (web/): builds web/dist, which the app serves.
+npm run build
 npm run migrate
 
 if pm2 describe postfalcon > /dev/null 2>&1; then

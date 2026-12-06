@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "node --watch index.js",
     "start": "node index.js",
+    "build": "npm --prefix web ci --include=dev && npm --prefix web run build",
+    "dev:web": "npm --prefix web run dev",
     "migrate": "node db/migrate.js",
     "test": "vitest run",
     "postinstall": "node scripts/copy-vendor.js",

@@ -3,20 +3,17 @@ import { requirePageAuth, requireAdmin } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logPageVisit } from '../lib/activityLog.js';
 import { connectablePlatforms, livePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
-import { PLANS, isEntitled, selfHosted, canUsePlatform } from '../lib/billing.js';
+import { PLANS, isEntitled, selfHosted, canUsePlatform, planBanner } from '../lib/billing.js';
 import { listPosts } from '../lib/blog.js';
 import { signupGate } from '../lib/signups.js';
 import { onboardingStatus, adminSetupStatus } from '../lib/onboarding.js';
+import { serveWebApp } from '../lib/webApp.js';
 
 const router = Router();
 
 // What the in-app pages' trial banner (partials/trial-banner.ejs) should say: null when the
 // account can publish, else whether it never finished Checkout ('incomplete', migration 023)
 // or had a trial/subscription that lapsed. Mirrors the 402 the API returns (planLimit.js).
-function planBanner(user) {
-  if (isEntitled(user)) return null;
-  return user.plan_status === 'incomplete' ? 'start' : 'lapsed';
-}
 
 // The publicly crawlable pages, in the order they should be listed — used by /sitemap.xml.
 // '/blog' only while the blog is on (res.locals.blogEnabled: ENABLE_BLOG + the public-website switch).
@@ -150,7 +147,9 @@ router.get('/accounts', requirePageAuth, (req, res) => {
   });
 });
 
-router.get('/settings', requirePageAuth, (req, res) => {
+// Moved to React (web/src/pages/settings.tsx): serveWebApp sends the built app, and the EJS
+// view below is only used while web/dist hasn't been built.
+router.get('/settings', requirePageAuth, serveWebApp, (req, res) => {
   res.render('settings', {
     email: req.user.email,
     emailVerified: Boolean(req.user.email_verified_at),
