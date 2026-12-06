@@ -279,7 +279,13 @@ Every logged-in page is a React app, built phase by phase per `docs/react-migrat
 Accounts, Analytics, Settings and the five admin pages (`web/src/pages/admin-*.tsx`, shared bits in
 `components/admin.tsx`). The dashboard uses FullCalendar's React package with our own toolbar, drafts dragged on via
 its `Draggable`, the composer as a Dialog (full screen on phones) that asks before dropping unsaved work, and a live
-publishing watcher. The TikTok and YouTube panels keep their app-review rules in pure functions
+publishing watcher. The composer's preview draws each platform's post the way it would look: `web/src/lib/post-text.ts`
+holds per-platform text rules (which URLs/#tags/@mentions link, Mastodon/X showing URLs shortened and counting each
+as 23, Bluesky counting graphemes, whether the first link unfurls into a card), shared by the preview
+(`components/composer/rich-text.tsx`) and the character counter; keep it in step with what the adapters actually
+send. Link cards come from `GET /api/app/link-preview?url=` (`lib/linkPreview.js`: reads the page's og/twitter
+meta through remoteMedia's `guardedGet`, so private addresses are refused the same way, cached an hour, rate-limited
+per user). The TikTok and YouTube panels keep their app-review rules in pure functions
 (`tiktokPublishProblem`/`tiktokPayload`, `youtubePublishProblem`/`youtubePayload`) with tests in
 `tiktok.test.tsx`/`youtube.test.tsx`; change those rules only on purpose. `web/` is its own npm package: Vite +
 React 19 + TypeScript, Tailwind v4, shadcn/ui components hand-copied into `web/src/components/ui/` (the shadcn
@@ -322,7 +328,7 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 
 **Backend / routes**
 - Every route file: `Router()` at the top, zod schemas defined near the top of the file, handlers wrapped in
-  `asyncHandler()` from `utils/asyncHandler.js`, validation via `validate(schema)` middleware from
+  `asyncHandler()` from `utils/asyncHandler.js`, validation via `validate(schema)` middleware (`validate(schema, 'query')` for a query string, parsed into `res.locals.query`) from
   `middleware/validate.js`. Don't hand-roll try/catch or manual body validation in a route handler.
 - All DB access is raw SQL via `pool.query()` (the `pg` package) — no ORM. Keep it that way; don't introduce one.
 - Schema changes go in a new numbered file under `db/migrations/` (`008_whatever.sql`, sequential, never edit an

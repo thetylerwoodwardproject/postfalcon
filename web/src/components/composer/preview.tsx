@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { AccountAvatar, PlatformBadge } from '@/components/account-avatar';
 import { PLATFORM_CHAR_LIMITS, platformName } from '@/lib/posts';
+import { firstUrl, postLength, textRules } from '@/lib/post-text';
+import { LinkCard, LinkCardSkeleton, RichCaption, useLinkPreview } from '@/components/composer/rich-text';
 import type { SocialAccount } from '@/lib/platforms';
 import { cn } from '@/lib/utils';
 
@@ -41,15 +43,6 @@ function MediaEl({ item, controls = true, onRatio }: { item: PreviewMedia; contr
   );
 }
 
-function Caption({ content, limit }: { content: string; limit?: number }) {
-  if (!limit || content.length <= limit) return <>{content}</>;
-  return (
-    <>
-      {content.slice(0, limit)}
-      <mark className="rounded-sm bg-destructive/20 text-foreground">{content.slice(limit)}</mark>
-    </>
-  );
-}
 
 function Head({ account, meta }: { account: SocialAccount; meta?: ReactNode }) {
   return (
@@ -88,8 +81,8 @@ function MediaFirst({ account, content, media, limit, needs }: { account: Social
         )}
       </div>
       {content && (
-        <p className="text-sm break-words whitespace-pre-wrap">
-          <strong>{account.display_name}</strong> <Caption content={content} limit={limit} />
+        <p className="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
+          <strong>{account.display_name}</strong> <RichCaption platform={account.platform} content={content} limit={limit} />
         </p>
       )}
     </div>
@@ -99,12 +92,16 @@ function MediaFirst({ account, content, media, limit, needs }: { account: Social
 function Feed({ account, content, media, limit, when }: { account: SocialAccount; content: string; media: PreviewMedia[]; limit?: number; when: string }) {
   const shown = media.slice(0, 4);
   const extra = media.length - shown.length;
+  // Platforms unfurl the first link only on a post without media.
+  const cardUrl = textRules(account.platform).card && media.length === 0 ? firstUrl(content) : null;
+  const card = useLinkPreview(cardUrl);
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <Head account={account} meta={`${when} · ${platformName(account.platform)}`} />
-      <p className={cn('text-sm break-words whitespace-pre-wrap', !content && 'text-muted-foreground')}>
-        {content ? <Caption content={content} limit={limit} /> : 'Your caption will appear here.'}
+      <p className={cn('text-sm [overflow-wrap:anywhere] whitespace-pre-wrap', !content && 'text-muted-foreground')}>
+        {content ? <RichCaption platform={account.platform} content={content} limit={limit} /> : 'Your caption will appear here.'}
       </p>
+      {cardUrl && (card.preview ? <LinkCard platform={account.platform} preview={card.preview} /> : card.loading && <LinkCardSkeleton />)}
       {shown.length > 0 && (
         <div className={cn('grid gap-1 overflow-hidden rounded-md', shown.length > 1 && 'grid-cols-2')}>
           {shown.map((m, i) => (
@@ -128,12 +125,16 @@ function YouTube({ account, content, media, title, visibility }: { account: Soci
       <div className="aspect-video overflow-hidden rounded-md bg-black text-white">
         {video ? <MediaEl key={video.url} item={video} /> : <Placeholder>YouTube needs a video</Placeholder>}
       </div>
-      <p className={cn('font-semibold break-words', !title && 'text-muted-foreground')}>{title || 'Add a title in YouTube settings'}</p>
+      <p className={cn('font-semibold [overflow-wrap:anywhere]', !title && 'text-muted-foreground')}>{title || 'Add a title in YouTube settings'}</p>
       <div className="flex items-center gap-2">
         <Head account={account} />
         {visibility && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{visibility}</span>}
       </div>
-      {content && <p className="line-clamp-3 text-sm break-words whitespace-pre-wrap text-muted-foreground">{content}</p>}
+      {content && (
+        <p className="line-clamp-3 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">
+          <RichCaption platform={account.platform} content={content} />
+        </p>
+      )}
     </div>
   );
 }
@@ -146,8 +147,8 @@ function TikTok({ account, content, media, limit }: { account: SocialAccount; co
       <div className="absolute inset-x-0 bottom-0 grid gap-1 bg-gradient-to-t from-black/80 to-transparent p-3 text-sm">
         <span className="font-semibold">{account.display_name}</span>
         {content && (
-          <p className="line-clamp-4 break-words whitespace-pre-wrap">
-            <Caption content={content} limit={limit} />
+          <p className="line-clamp-4 [overflow-wrap:anywhere] whitespace-pre-wrap">
+            <RichCaption platform={account.platform} content={content} limit={limit} />
           </p>
         )}
       </div>
@@ -181,7 +182,7 @@ export function PostPreview({
   const account = accounts.find((a) => a.id === tab) ?? accounts[0];
   const text = content.trim();
   const limit = PLATFORM_CHAR_LIMITS[account.platform];
-  const over = limit ? text.length - limit : 0;
+  const over = limit ? postLength(account.platform, text) - limit : 0;
 
   let body: ReactNode;
   if (account.platform === 'youtube') body = <YouTube account={account} content={text} media={media} title={youtubeTitle.trim()} visibility={youtubeVisibility} />;
@@ -191,7 +192,7 @@ export function PostPreview({
   } else body = <Feed account={account} content={text} media={media} limit={limit} when={when} />;
 
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       {accounts.length > 1 && (
         <div className="flex gap-1 overflow-x-auto pb-1" role="tablist" aria-label="Preview for">
           {accounts.map((a) => (
@@ -213,7 +214,7 @@ export function PostPreview({
           ))}
         </div>
       )}
-      <div className="rounded-lg border bg-card p-4">{body}</div>
+      <div className="min-w-0 overflow-hidden rounded-lg border bg-card p-4">{body}</div>
       {over > 0 && (
         <p className="text-sm font-medium text-destructive">
           {over} character{over === 1 ? '' : 's'} over {platformName(account.platform)}'s {limit} limit.
