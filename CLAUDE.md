@@ -177,7 +177,7 @@ lib/                 passport strategy, mailer (real SMTP via nodemailer, falls 
                      SMTP_* env vars are unset), token hashing, media cleanup logic,
                      storage.js (uploaded media: local public/uploads by default, or an S3-compatible
                      bucket when S3_BUCKET is set — routes/uploads.js then streams /uploads/<name>
-                     from it, so media URLs never change; always go through readMedia/copyMedia/
+                     from it, so media URLs never change; S3_QUOTA_GB is the plan's storage for Admin -> Overview, since S3 can't report a quota; always go through readMedia/copyMedia/
                      deleteMedia/storeUploadedFile rather than touching uploadDir directly),
                      imageFit.js (fitForInstagram: centres a photo outside Instagram's 4:5–1.91:1 on a
                      blurred copy of itself and converts to JPEG, via `sharp` — the Instagram adapter

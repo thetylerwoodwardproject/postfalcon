@@ -213,7 +213,21 @@ describe('admin overview', () => {
     expect(business.paying).toBe(1);
     expect(business.mrrUsd).toBe(32.5); // Team yearly $390 / 12
     expect(storage.local).toBeTruthy();
+    expect(storage.bucketQuotaBytes).toBeNull();
     expect(JSON.stringify(res.body)).not.toContain('secret-token');
+  });
+
+  it("reports the bucket quota the admin set, since S3 can't say", async () => {
+    const admin = await adminClient('admin-quota@example.com');
+    vi.stubEnv('S3_QUOTA_GB', '250');
+    try {
+      const res = await admin.get('/api/admin/overview');
+      expect(res.body.storage.bucketQuotaBytes).toBe(250 * 1024 ** 3);
+      vi.stubEnv('S3_QUOTA_GB', 'lots');
+      expect((await admin.get('/api/admin/overview')).body.storage.bucketQuotaBytes).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('flags overdue posts the scheduler has not sent', async () => {

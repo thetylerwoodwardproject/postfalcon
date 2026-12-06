@@ -54,7 +54,8 @@ type Publishing = {
 type Storage = {
   local: { bytes: number; files: number };
   bucket: { bytes: number; files: number; checkedAt: string } | null;
-  bucketFreeBytes: number;
+  /** S3_QUOTA_GB in bytes; null when the admin hasn't said what the plan includes. */
+  bucketQuotaBytes: number | null;
   mediaRows: number;
   retentionDays: number;
 };
@@ -534,14 +535,18 @@ function StorageSection({ s }: { s: Part<Storage> }) {
           <Tile
             label="In the bucket"
             value={bytes(s.bucket.bytes)}
-            sub={`${s.bucket.files} files · ${Math.round((s.bucket.bytes / s.bucketFreeBytes) * 100)}% of the free 10 GB`}
+            sub={
+              s.bucketQuotaBytes
+                ? `${s.bucket.files} files · ${Math.round((s.bucket.bytes / s.bucketQuotaBytes) * 100)}% of ${bytes(s.bucketQuotaBytes).replace('.00 ', ' ')}`
+                : `${s.bucket.files} files`
+            }
           />
         )}
         <Tile label="Media attached to posts" value={String(s.mediaRows)} sub={`kept ${s.retentionDays} days after posting`} />
       </Tiles>
       <p className="text-sm text-muted-foreground">
         {s.bucket
-          ? `Bucket size is checked at most once an hour (last ${when(s.bucket.checkedAt)}). Daily download use isn't available through the storage API — see Caps & Alerts in Backblaze.`
+          ? `Bucket size is checked at most once an hour (last ${when(s.bucket.checkedAt)}). Set S3_QUOTA_GB in .env to show it against your plan's storage. Transfer use isn't available through the storage API; your provider's dashboard has it.`
           : 'No bucket configured: media lives on the server disk.'}
       </p>
     </Section>
