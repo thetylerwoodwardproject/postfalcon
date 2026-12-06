@@ -1,7 +1,8 @@
 # Postfalcon
 
 Social media post scheduler. Node.js/Express backend, Postgres, EJS server-rendered views, vanilla JS on the
-frontend (no framework, no bundler). Users connect social accounts (live: Mastodon, Bluesky, Facebook, Instagram,
+frontend (no framework, no bundler), with the logged-in pages moving one at a time to a React app in `web/` (see
+"React front end" below). Users connect social accounts (live: Mastodon, Bluesky, Facebook, Instagram,
 Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn — LinkedIn is still `unlisted` in the registry, i.e. off by
 default, and was switched on in prod from Admin → Platforms once its developer app existed; built but `unlisted` and
 not offered anywhere yet: X under the id `x` (`lib/platforms/x.js` + `routes/x.js`, OAuth 2.0 PKCE, text +
@@ -257,6 +258,32 @@ routes/oauth.js      OAuth 2.1 authorization server for /mcp (migration 033): /.
                      /api/v1).
 tests/               vitest + supertest, one file per resource, run against a real Postgres test DB
 ```
+
+## React front end (web/, in progress)
+
+The logged-in pages are being rebuilt in React, phase by phase, per `docs/react-migration-plan.md` (each phase its
+own PR; public/auth pages stay EJS). Moved so far: **Settings** (phase 1). `web/` is its own npm package: Vite +
+React 19 + TypeScript, Tailwind v4, shadcn/ui components hand-copied into `web/src/components/ui/` (the shadcn
+registry isn't reachable from every dev environment; they're plain source, ours to edit), TanStack Query, React
+Router, Sonner. `npm run build` (root) installs and builds it into `web/dist`; deploy.sh and the Dockerfile's `web`
+stage run it.
+- Serving: `lib/webApp.js`. A moved page's route in routes/pages.js gets `serveWebApp` after `requirePageAuth`,
+  ahead of its old EJS handler, which stays as the fallback while web/dist isn't built (fresh clone, tests). Assets
+  are under `/app-assets/` (hashed, cached a year); index.html is `no-cache`. tests/setup.js points
+  `WEB_APP_DIST` at a missing dir so the suite tests the EJS pages; tests/app.test.js covers the SPA serving.
+- Moving a page: add its path to `web/src/lib/routes.ts` (`SPA_PATHS`, decides in-app vs full-page links), a
+  `<Route>` in `web/src/main.tsx`, and `serveWebApp` on its route. Delete its EJS view/script only at cutover (phase 5).
+- Startup data: `GET /api/app/bootstrap` (routes/app.js) replaces what EJS got from res.locals (user, siteName,
+  logoUrl, billingEnabled, emailEnabled, planBanner). Every page renders inside `components/app-shell.tsx`:
+  always-dark sidebar from `md` up, a top bar + slide-out Sheet menu on phones.
+- Same rules as the EJS front end, carried over: API calls through `web/src/lib/api.ts` `api()` (CSRF header on
+  writes, 401 -> /login); `toast` (sonner) and `useConfirm()` (components/confirm.tsx), never native
+  alert/confirm; colors as CSS variables in `web/src/index.css` with a `[data-theme='dark']` override (the
+  `dark:` variant follows `data-theme`, set by public/theme-init.js, same localStorage key); no inline scripts
+  (the CSP is unchanged, and Vite's build emits none); fonts are bundled (`@fontsource-variable/geist`), never a CDN.
+- Mobile first: phone widths must not scroll sideways; inputs are 16px on phones (no iOS zoom); buttons 40px tall
+  on phones. Check a new page at an iPhone viewport as well as desktop.
+- Tests: `npm --prefix web test` (Vitest + Testing Library, jsdom); `npm --prefix web run typecheck`.
 
 ## Conventions to keep consistent
 

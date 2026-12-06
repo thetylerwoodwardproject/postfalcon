@@ -199,13 +199,14 @@ git clone https://github.com/postfalcon/postfalcon.git
 cd postfalcon
 cp .env.example .env          # fill in the REQUIRED section, including DATABASE_URL
 npm ci --omit=dev
+npm run build                 # builds the web app (web/dist)
 npm run migrate
 npm start                     # or: pm2 start ecosystem.config.cjs --env production
 ```
 
 Run **exactly one** copy of the app. The scheduler that publishes posts runs inside it, and a
 second copy would publish everything twice. [`scripts/deploy.sh`](scripts/deploy.sh) is the
-update sequence (pull, install, migrate, reload) for a pm2 setup.
+update sequence (pull, install, build, migrate, reload) for a pm2 setup.
 
 ---
 
@@ -300,6 +301,18 @@ cp .env.example .env    # BASE_URL=http://localhost:3000, NODE_ENV empty, your l
 npm run migrate
 npm run dev
 ```
+
+The logged-in pages are moving to a React app in [`web/`](web/) (Vite, TypeScript, Tailwind,
+shadcn/ui; see [`docs/react-migration-plan.md`](docs/react-migration-plan.md)). Pages that have
+moved are served from its build, `web/dist`; until you build it, the server-rendered versions
+are used. To work on it with hot reload, run `npm run dev` and, in a second terminal:
+
+```bash
+npm --prefix web install
+npm run dev:web         # http://localhost:5173, forwarding the API to :3000
+```
+
+`npm --prefix web test` runs its unit tests, and `npm --prefix web run typecheck` checks types.
 
 [`CLAUDE.md`](CLAUDE.md) describes the architecture and the conventions the code follows.
 

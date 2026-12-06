@@ -1,4 +1,14 @@
 # Postfalcon app image. docker-compose.yml runs it next to Postgres and Caddy; see README.md.
+
+# The React front end (web/), built in its own stage so its build tools stay out of the image:
+# only web/dist is copied across.
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
 FROM node:22-alpine
 
 # pg_dump for the nightly backups (lib/backup.js); must match the Postgres major version in
@@ -14,6 +24,7 @@ COPY scripts/copy-vendor.js scripts/copy-vendor.js
 RUN npm ci --omit=dev
 
 COPY . .
+COPY --from=web /web/dist web/dist
 
 # The app runs as the unprivileged `node` user, so everything it ships must be readable by it
 # whatever permissions the files had on the machine that built the image (a strict umask, or a
