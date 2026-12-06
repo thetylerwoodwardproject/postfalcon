@@ -5,6 +5,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useBootstrap, type Bootstrap } from '@/lib/bootstrap';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { AppShell } from '@/components/app-shell';
+import { AppearanceCard } from '@/components/appearance-card';
 import { useConfirm } from '@/components/confirm';
 import { CopyField } from '@/components/copy-field';
 import { Badge } from '@/components/ui/badge';
@@ -231,7 +232,7 @@ function ApiAccessCard() {
         <CardTitle>API access for agents</CardTitle>
         <CardDescription>
           Generate a personal API token so AI agents (via MCP) or scripts can create and manage posts on your behalf. See the{' '}
-          <a href="/api-docs" className="text-primary underline-offset-4 hover:underline">
+          <a href="/api-docs" className="font-medium text-primary underline underline-offset-4">
             API docs
           </a>{' '}
           for endpoints and examples.
@@ -485,6 +486,7 @@ export default function SettingsPage() {
       {boot && (
         <>
           <AccountCard boot={boot} />
+          <AppearanceCard />
           <PlanCard boot={boot} />
           <ApiAccessCard />
           {webhooks && <WebhooksCard />}

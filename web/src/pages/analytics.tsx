@@ -168,7 +168,7 @@ function DayChart({ days, metric }: { days: Day[]; metric: Metric }) {
             }
           />
           <Tooltip content={DayTooltip} cursor={{ fill: 'var(--accent)' }} />
-          <Bar dataKey="value" fill="var(--primary)" radius={[4, 4, 0, 0]} maxBarSize={28} minPointSize={0} isAnimationActive={false}>
+          <Bar dataKey="value" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={28} minPointSize={0} isAnimationActive={false}>
             <LabelList
               dataKey="value"
               position="top"

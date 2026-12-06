@@ -603,12 +603,15 @@ export default function AdminOverviewPage() {
   const { data, error, isFetching } = useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api<Overview>('/api/admin/overview') });
 
   return (
-    <AppShell title="Admin — Overview" wide>
-      <div className="flex justify-end md:-mt-14">
-        <Button variant="outline" onClick={() => qc.invalidateQueries({ queryKey: ['admin'] })} disabled={isFetching}>
+    <AppShell
+      title="Admin — Overview"
+      wide
+      actions={
+        <Button variant="outline" size="sm" onClick={() => qc.invalidateQueries({ queryKey: ['admin'] })} disabled={isFetching}>
           <RefreshCwIcon className={isFetching ? 'animate-spin' : undefined} /> {isFetching ? 'Refreshing…' : 'Refresh'}
         </Button>
-      </div>
+      }
+    >
       <AlertsSection />
       {error && <p className="text-sm text-destructive">Failed to load the overview: {errorMessage(error)}</p>}
       {!data && !error && <Skeleton className="h-64 w-full" />}

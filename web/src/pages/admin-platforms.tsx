@@ -49,7 +49,7 @@ function SetupNotes({ setup }: { setup: NonNullable<AdminPlatform['setup']> }) {
         {setup.console && (
           <p>
             Developer console:{' '}
-            <a href={setup.console} target="_blank" rel="noopener" className="inline-flex items-center gap-1 break-all text-primary underline-offset-4 hover:underline">
+            <a href={setup.console} target="_blank" rel="noopener" className="inline-flex items-center gap-1 break-all font-medium text-primary underline underline-offset-4">
               {setup.console} <ExternalLinkIcon className="size-3.5 shrink-0" />
             </a>
           </p>

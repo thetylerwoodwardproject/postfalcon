@@ -320,7 +320,7 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
           <Fact label="Cancels">{day(user.plan_cancels_at)}</Fact>
           <Fact label="Stripe">
             {user.stripeDashboardUrl ? (
-              <a href={user.stripeDashboardUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">
+              <a href={user.stripeDashboardUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4">
                 {user.stripe_customer_id} <ExternalLinkIcon className="size-3.5" />
               </a>
             ) : (

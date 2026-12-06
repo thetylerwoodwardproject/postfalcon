@@ -28,7 +28,7 @@ type InstanceSettings = {
 
 const KEY = ['admin', 'settings'];
 
-const link = 'font-medium text-primary underline-offset-4 hover:underline';
+const link = 'font-medium text-primary underline underline-offset-4';
 
 export default function AdminSettingsPage() {
   const qc = useQueryClient();
