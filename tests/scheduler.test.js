@@ -1,10 +1,12 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, afterAll, beforeAll, beforeEach } from 'vitest';
 import crypto from 'node:crypto';
+import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool } from '../db/pool.js';
 import { processDuePosts, refreshPostMetrics, refreshStoredPlatformData, tickDuePosts } from '../scheduler.js';
 import { uploadDir } from '../middleware/upload.js';
+import { clearLinkPreviewCache } from '../lib/linkPreview.js';
 
 function jsonResponse(body, status = 200) {
   return {
@@ -1427,6 +1429,125 @@ describe('scheduler', () => {
     expect(rows[0].platform_post_id).toBe('at://did:plc:abc123/app.bsky.feed.post/xyz');
 
     await fs.unlink(path.join(uploadDir, filename)).catch(() => {});
+  });
+
+  describe('Bluesky link cards', () => {
+    let server;
+    let base;
+    let bigJpeg;
+
+    async function blueskyPost(email, content) {
+      const userId = await createUser(email);
+      const account = await pool.query(
+        `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+         VALUES ($1, 'bluesky', '@alice.bsky.social', 'did:plc:abc123', 'abcd-efgh-ijkl-mnop') RETURNING id`,
+        [userId]
+      );
+      return createScheduledPost(userId, account.rows[0].id, content);
+    }
+
+    function stubBluesky(captured) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, options) => {
+          const u = String(url);
+          if (u.endsWith('createSession')) return jsonResponse({ did: 'did:plc:abc123', accessJwt: 'jwt-1' });
+          if (u.endsWith('uploadBlob')) {
+            captured.blobs.push({ type: options.headers['Content-Type'], size: options.body.length });
+            return jsonResponse({ blob: { $type: 'blob', ref: { $link: 'bafythumb' }, mimeType: options.headers['Content-Type'] } });
+          }
+          if (u.endsWith('createRecord')) {
+            captured.record = JSON.parse(options.body).record;
+            return jsonResponse({ uri: 'at://did:plc:abc123/app.bsky.feed.post/card', cid: 'cid1' });
+          }
+          throw new Error(`unexpected fetch: ${u}`);
+        })
+      );
+    }
+
+    beforeAll(async () => {
+      const sharp = (await import('sharp')).default;
+      // Noise doesn't compress, so this comes out well over Bluesky's ~1MB blob limit.
+      const raw = crypto.randomBytes(1600 * 1000 * 3);
+      bigJpeg = await sharp(raw, { raw: { width: 1600, height: 1000, channels: 3 } }).jpeg({ quality: 100 }).toBuffer();
+      server = http.createServer((req, res) => {
+        if (req.url === '/thumb.png') {
+          res.writeHead(200, { 'Content-Type': 'image/png' });
+          return res.end(Buffer.from('fake-png'));
+        }
+        if (req.url === '/big.jpg') {
+          res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+          return res.end(bigJpeg);
+        }
+        const image = req.url === '/big' ? '/big.jpg' : '/thumb.png';
+        if (req.url === '/episode' || req.url === '/big') {
+          res.writeHead(200, { 'Content-Type': 'text/html' });
+          return res.end(
+            `<html><head><meta property="og:title" content="Audio over fiber"><meta property="og:description" content="Lit vs. dark."><meta property="og:image" content="${image}"></head></html>`
+          );
+        }
+        res.writeHead(404);
+        res.end();
+      });
+      await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+      base = `http://127.0.0.1:${server.address().port}`;
+    });
+
+    afterAll(() => server.close());
+
+    beforeEach(() => {
+      clearLinkPreviewCache();
+      process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
+    });
+
+    afterEach(() => {
+      delete process.env.MEDIA_URL_ALLOW_PRIVATE;
+    });
+
+    it('attaches a card for the first link, with its image', async () => {
+      const postId = await blueskyPost('bs-card@example.com', `New episode ${base}/episode and ${base}/other`);
+      const captured = { blobs: [] };
+      stubBluesky(captured);
+      await processDuePosts();
+
+      const { rows } = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
+      expect(rows[0].status).toBe('posted');
+      expect(captured.record.embed).toEqual({
+        $type: 'app.bsky.embed.external',
+        external: {
+          uri: `${base}/episode`,
+          title: 'Audio over fiber',
+          description: 'Lit vs. dark.',
+          thumb: { $type: 'blob', ref: { $link: 'bafythumb' }, mimeType: 'image/png' },
+        },
+      });
+      expect(captured.blobs).toEqual([{ type: 'image/png', size: 8 }]);
+    });
+
+    it('shrinks a card image too big for Bluesky', async () => {
+      await blueskyPost('bs-card-big@example.com', `Big one ${base}/big`);
+      const captured = { blobs: [] };
+      stubBluesky(captured);
+      await processDuePosts();
+
+      expect(bigJpeg.length).toBeGreaterThan(1000 * 1000);
+      expect(captured.blobs).toHaveLength(1);
+      expect(captured.blobs[0].type).toBe('image/jpeg');
+      expect(captured.blobs[0].size).toBeLessThanOrEqual(950 * 1000);
+      expect(captured.record.embed.external.thumb).toBeDefined();
+    });
+
+    it('still posts, without a card, when the page has nothing to show', async () => {
+      const postId = await blueskyPost('bs-card-miss@example.com', `Gone ${base}/missing`);
+      const captured = { blobs: [] };
+      stubBluesky(captured);
+      await processDuePosts();
+
+      const { rows } = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
+      expect(rows[0].status).toBe('posted');
+      expect(captured.record.embed).toBeUndefined();
+      expect(captured.record.facets[0].features[0].uri).toBe(`${base}/missing`);
+    });
   });
 
   it('fails a Bluesky post that has a video attached', async () => {

@@ -116,7 +116,11 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      the sidebar dot. Bluesky
                      has no third-party OAuth at all: the user supplies a handle + an "app password"
                      (connect:'token', like Telegram's bot token), stored as access_token, and the
-                     adapter just logs in fresh (short-lived session) on every publish. An adapter can
+                     adapter just logs in fresh (short-lived session) on every publish. Bluesky doesn't unfurl links itself, so a
+                     text-only post's first link gets an app.bsky.embed.external card the adapter
+                     builds from lib/linkPreview.js (linkPreview + linkPreviewImage, thumbnail shrunk
+                     under the ~1MB blob limit with sharp); a card that can't be built never fails
+                     the post. An adapter can
                      also export `fetchMetrics(post) -> {views, likes, comments, shares}` (any field
                      null if that platform doesn't report it) — optional, only mastodon/bluesky/
                      facebook/instagram/youtube have one; telegram/tiktok/pinterest/linkedin

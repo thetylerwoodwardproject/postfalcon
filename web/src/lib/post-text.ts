@@ -2,7 +2,8 @@
 // character counter: which links, #tags and @mentions turn into links, how a long URL is
 // displayed, how much a URL counts toward the limit, and whether the first link unfurls into
 // a card. Mirrors what Postfalcon's adapters actually send (lib/platforms/*.js): Bluesky gets
-// link and tag facets but no link card, LinkedIn and Instagram get plain text.
+// link and tag facets and a link card the adapter builds itself, LinkedIn and Instagram get
+// plain text.
 
 export type TextToken =
   | { kind: 'text'; text: string; start: number; end: number }
@@ -22,14 +23,14 @@ type Rules = {
   /** Count user-perceived characters (Bluesky's 300 is graphemes), not code points. */
   graphemes?: boolean;
   /** The first link unfurls into a card when the post has no media. */
-  card: false | 'mastodon' | 'facebook' | 'threads' | 'telegram' | 'x';
+  card: false | 'mastodon' | 'bluesky' | 'facebook' | 'threads' | 'telegram' | 'x';
   /** Link colour on a light and a dark background. */
   color: [string, string];
 };
 
 const RULES: Record<string, Rules> = {
   mastodon: { links: true, tags: true, mentions: true, shortenUrls: true, urlWeight: 23, card: 'mastodon', color: ['#563acc', '#8c8dff'] },
-  bluesky: { links: true, tags: true, mentions: false, shortenUrls: false, graphemes: true, card: false, color: ['#1083fe', '#4fa3ff'] },
+  bluesky: { links: true, tags: true, mentions: false, shortenUrls: false, graphemes: true, card: 'bluesky', color: ['#1083fe', '#4fa3ff'] },
   facebook: { links: true, tags: true, mentions: false, shortenUrls: false, card: 'facebook', color: ['#0866ff', '#4599ff'] },
   threads: { links: true, tags: 'first', mentions: true, shortenUrls: false, card: 'threads', color: ['#0095f6', '#3cb0ff'] },
   telegram: { links: true, tags: true, mentions: true, shortenUrls: false, card: 'telegram', color: ['#2481cc', '#5eb5f7'] },

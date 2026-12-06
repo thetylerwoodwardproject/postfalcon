@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { overflowAt, shortUrl, textRules, tokenize, type TextToken } from '@/lib/post-text';
+import { Globe } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
@@ -145,6 +146,22 @@ export function LinkCard({ platform, preview }: { platform: string; preview: Lin
           <div className="p-3 font-semibold">{title}</div>
         )}
         <span className="block px-3 py-1.5 text-xs text-muted-foreground">From {preview.domain}</span>
+      </div>
+    );
+  }
+
+  if (style === 'bluesky') {
+    return (
+      <div className="overflow-hidden rounded-xl border" data-testid="link-card">
+        {preview.image && <CardImage src={preview.image} className="aspect-[1.91/1]" />}
+        <div className="grid gap-1 px-3 pt-2.5 pb-2 text-sm">
+          <span className="line-clamp-2 font-semibold">{title}</span>
+          {preview.description && <span className="line-clamp-2 text-muted-foreground">{preview.description}</span>}
+          <span className="mt-1 flex min-w-0 items-center gap-1 border-t pt-2 text-xs text-muted-foreground">
+            <Globe className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{preview.domain}</span>
+          </span>
+        </div>
       </div>
     );
   }
