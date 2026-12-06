@@ -124,7 +124,7 @@
       </p>
     </section>
 
-    <section class="api-docs-section">
+    <section class="api-docs-section" id="tiktok">
       <h2>TikTok settings</h2>
       <p>
         TikTok requires the person posting to choose each video's audience and interaction settings. Pass
@@ -140,7 +140,7 @@
       </p>
     </section>
 
-    <section class="api-docs-section">
+    <section class="api-docs-section" id="youtube">
       <h2>YouTube settings</h2>
       <p>
         Pass <code>youtube_options</code> (an object, or a JSON string in a multipart request) with
@@ -231,7 +231,10 @@ X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
         <code>add_post_media</code>, <code>remove_post_media</code>,
         <code>get_analytics_summary</code>). <code>create_post</code> and <code>add_post_media</code> attach
         images and video by public URL or as base64 data, and the local command can also read a file
-        path on your computer:
+        path on your computer. <code>create_post</code> and <code>update_post</code> also take
+        <code>tiktok_options</code> and <code>youtube_options</code> (see
+        <a href="#tiktok">TikTok</a> and <a href="#youtube">YouTube</a> above), so you can tell your
+        assistant &ldquo;post this publicly&rdquo; and it sends Everyone / Public for that post:
       </p>
       <ul>
         <li>
