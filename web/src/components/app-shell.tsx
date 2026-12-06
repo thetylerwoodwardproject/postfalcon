@@ -49,10 +49,10 @@ const MAIN_NAV = [
 
 const ADMIN_NAV = [
   { href: '/admin/overview', label: 'Overview', icon: LayoutDashboardIcon },
-  { href: '/admin/customers', label: 'Customers', icon: UsersIcon },
+  { href: '/admin/team', label: 'Team', icon: UsersIcon },
   { href: '/admin/platforms', label: 'Platforms', icon: ShapesIcon },
   { href: '/admin/settings', label: 'Settings', icon: SlidersHorizontalIcon },
-  { href: '/admin/activity', label: 'Activity & billing', icon: ActivityIcon },
+  { href: '/admin/activity', label: 'Activity', icon: ActivityIcon },
 ];
 
 // A link to another React page stays in the app; anything else loads the EJS page.
@@ -182,7 +182,16 @@ function SidebarContent({ boot, onNavigate }: { boot: Bootstrap; onNavigate?: ()
       <div className="p-2">
         <a href="/dashboard" className={cn(menuButton, 'h-12 md:h-12')} onClick={onNavigate}>
           <BrandMark logoUrl={boot.logoUrl} />
-          <span className="truncate font-semibold" title={boot.siteName}>{boot.siteName}</span>
+          <span className="grid min-w-0 flex-1 leading-tight">
+            <span className="truncate font-semibold" title={boot.siteName}>
+              {boot.siteName}
+            </span>
+            {boot.domain && (
+              <span className="truncate text-xs text-sidebar-foreground/70" title={boot.domain}>
+                {boot.domain}
+              </span>
+            )}
+          </span>
         </a>
       </div>
 

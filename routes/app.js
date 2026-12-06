@@ -10,6 +10,14 @@ import { smtpConfigured } from '../lib/config.js';
 // only the caller's own account and the instance's public look).
 const router = Router();
 
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
 router.get(
   '/bootstrap',
   asyncHandler(async (req, res) => {
@@ -27,6 +35,8 @@ router.get(
       },
       siteName,
       logoUrl,
+      // Shown under the site name in the sidebar, like a shadcn team switcher's subtitle.
+      domain: hostOf(process.env.BASE_URL),
       billingEnabled: billingConfigured(),
       emailEnabled: smtpConfigured(),
       planBanner: planBanner(u),

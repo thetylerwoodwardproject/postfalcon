@@ -10,7 +10,7 @@ const SettingsPage = lazy(() => import('@/pages/settings'));
 const AccountsPage = lazy(() => import('@/pages/accounts'));
 const AnalyticsPage = lazy(() => import('@/pages/analytics'));
 const AdminOverviewPage = lazy(() => import('@/pages/admin-overview'));
-const AdminCustomersPage = lazy(() => import('@/pages/admin-customers'));
+const AdminTeamPage = lazy(() => import('@/pages/admin-team'));
 const AdminPlatformsPage = lazy(() => import('@/pages/admin-platforms'));
 const AdminSettingsPage = lazy(() => import('@/pages/admin-settings'));
 const AdminActivityPage = lazy(() => import('@/pages/admin-activity'));
@@ -38,7 +38,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/admin/overview" element={<AdminOverviewPage />} />
-            <Route path="/admin/customers" element={<AdminCustomersPage />} />
+            <Route path="/admin/team" element={<AdminTeamPage />} />
             <Route path="/admin/platforms" element={<AdminPlatformsPage />} />
             <Route path="/admin/settings" element={<AdminSettingsPage />} />
             <Route path="/admin/activity" element={<AdminActivityPage />} />

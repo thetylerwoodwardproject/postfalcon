@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRightIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react';
+import { ChevronRightIcon, CopyIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
-import { useBootstrap } from '@/lib/bootstrap';
 import { AppShell } from '@/components/app-shell';
 import { useConfirm } from '@/components/confirm';
 import { Bad, DataTable, day, EmptyRow, Field, FilterBar, td, tdNowrap, when } from '@/components/admin';
@@ -15,20 +14,15 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 
-// The React version of views/admin-customers.ejs + public/admin-customers.js: search, one
-// customer's details and account actions, and sign-ups (routes/admin.js /api/admin/users*,
-// /api/admin/signups, /api/admin/invites).
+// Admin -> Team (was Customers; the React version of views/admin-customers.ejs): find a member,
+// their details and account actions, and who may sign up (routes/admin.js /api/admin/users*,
+// /api/admin/signups, /api/admin/invites). The app isn't sold, so no plans or Stripe here.
 
-type UserRow = { id: number; email: string; is_admin: boolean; suspended_at: string | null; plan: string; plan_status: string; created_at: string };
+type UserRow = { id: number; email: string; is_admin: boolean; suspended_at: string | null; created_at: string };
 type Customer = {
   user: UserRow & {
     email_verified_at: string | null;
     google_login: boolean;
-    plan_interval: string | null;
-    plan_renews_at: string | null;
-    plan_cancels_at: string | null;
-    stripe_customer_id: string | null;
-    stripeDashboardUrl: string | null;
   };
   accounts: { id: number; platform: string; display_name: string | null; needs_reconnect_at: string | null; reconnect_reason: string | null; created_at: string }[];
   recentPosts: { id: number; status: string; content: string; updated_at: string; error_message: string | null; platform: string }[];
@@ -74,7 +68,8 @@ function SearchCard({ onOpen, selectedId }: { onOpen: (id: number) => void; sele
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Find a customer</CardTitle>
+        <CardTitle>Members</CardTitle>
+        <CardDescription>Everyone with an account on this server. Pick one to manage it.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         <FilterBar onSubmit={() => setQ(input.trim())}>
@@ -87,7 +82,7 @@ function SearchCard({ onOpen, selectedId }: { onOpen: (id: number) => void; sele
           </Button>
         </FilterBar>
         {error && <p className="text-sm text-destructive">Search failed: {errorMessage(error)}</p>}
-        {data && data.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No customers match.</p>}
+        {data && data.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">Nobody matches.</p>}
         {data && data.length > 0 && (
           <ul className="-mx-4 divide-y border-y sm:-mx-6">
             {data.map((u) => (
@@ -105,7 +100,7 @@ function SearchCard({ onOpen, selectedId }: { onOpen: (id: number) => void; sele
                       {u.suspended_at && <Badge variant="destructive">suspended</Badge>}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {u.plan} · {u.plan_status} · signed up {day(u.created_at)}
+                      Joined {day(u.created_at)}
                     </span>
                   </span>
                   <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -255,10 +250,8 @@ function Actions({ children }: { children: React.ReactNode }) {
 function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { data: boot } = useBootstrap();
   const card = useRef<HTMLDivElement>(null);
   const [resetUrl, setResetUrl] = useState('');
-  const [plan, setPlan] = useState('pro');
   const key = ['admin', 'user', id];
   const { data, error } = useQuery({ queryKey: key, queryFn: () => api<Customer>(`/api/admin/users/${id}`) });
 
@@ -267,7 +260,7 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
     card.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [id]);
 
-  if (error) return <p className="text-sm text-destructive">Couldn't load this customer: {errorMessage(error)}</p>;
+  if (error) return <p className="text-sm text-destructive">Couldn't load this member: {errorMessage(error)}</p>;
   if (!data) return null;
   const { user, accounts, recentPosts, postCounts, apiToken } = data;
 
@@ -311,23 +304,7 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
       </CardHeader>
       <CardContent className="grid gap-4">
         <dl className="divide-y">
-          <Fact label="Plan">
-            {user.plan}
-            {user.plan_interval ? ` (${user.plan_interval})` : ''}
-          </Fact>
-          <Fact label="Status">{user.plan_status}</Fact>
-          <Fact label="Renews / trial ends">{day(user.plan_renews_at)}</Fact>
-          <Fact label="Cancels">{day(user.plan_cancels_at)}</Fact>
-          <Fact label="Stripe">
-            {user.stripeDashboardUrl ? (
-              <a href={user.stripeDashboardUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-1 font-medium text-primary underline underline-offset-4">
-                {user.stripe_customer_id} <ExternalLinkIcon className="size-3.5" />
-              </a>
-            ) : (
-              'No Stripe customer'
-            )}
-          </Fact>
-          <Fact label="Signed up">{when(user.created_at)}</Fact>
+          <Fact label="Joined">{when(user.created_at)}</Fact>
           <Fact label="Email verified">{user.email_verified_at ? day(user.email_verified_at) : 'No'}</Fact>
           <Fact label="Login">{user.google_login ? 'Google' : 'Email & password'}</Fact>
           <Fact label="Posts">{counts}</Fact>
@@ -401,9 +378,7 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
               variant="destructive"
               onClick={() =>
                 action({
-                  confirm: `Delete ${user.email} permanently? Their connected accounts, posts and media go too${
-                    user.stripe_customer_id ? ', and their Stripe subscription is cancelled' : ''
-                  }. This can't be undone.`,
+                  confirm: `Delete ${user.email} permanently? Their connected accounts, posts and media go too. This can't be undone.`,
                   confirmText: 'Delete account',
                   destructive: true,
                   path: '',
@@ -455,65 +430,12 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
           )}
         </Group>
 
-        {/* Self-hosted mode has no plans to give: every account already has full access. */}
-        {boot?.billingEnabled && (
-          <Group
-            title="Access"
-            note={
-              user.stripe_customer_id
-                ? 'If this customer has a Stripe subscription, change their plan in Stripe instead — these buttons are refused for them.'
-                : 'For review and test logins: gives the chosen plan without a Stripe subscription, or removes it.'
-            }
-          >
-            <FilterBar>
-              <Field>
-                <Label htmlFor="customer-access-plan">Plan</Label>
-                <NativeSelect id="customer-access-plan" value={plan} onChange={(e) => setPlan(e.target.value)}>
-                  <option value="standard">Standard</option>
-                  <option value="team">Team</option>
-                  <option value="pro">Pro</option>
-                </NativeSelect>
-              </Field>
-              <Button
-                onClick={() =>
-                  action({
-                    confirm: `Give ${user.email} free ${plan} access, without a subscription?`,
-                    confirmText: 'Give access',
-                    path: '/access',
-                    method: 'POST',
-                    body: { grant: true, plan },
-                    success: 'Access given.',
-                  })
-                }
-              >
-                Give free access
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() =>
-                  action({
-                    confirm: `Remove ${user.email}'s access? They won't be able to publish until they subscribe.`,
-                    confirmText: 'Remove access',
-                    destructive: true,
-                    path: '/access',
-                    method: 'POST',
-                    body: { grant: false, plan },
-                    success: 'Access removed.',
-                  })
-                }
-              >
-                Remove access
-              </Button>
-            </FilterBar>
-          </Group>
-        )}
-
         <Group
           title="Admin"
           note={
             user.is_admin
-              ? 'Can open these admin pages, switch platforms, and give access or admin rights to others.'
-              : 'Admins can open these admin pages, switch platforms, and give access or admin rights to others.'
+              ? 'Can open these admin pages, switch platforms, and manage the team.'
+              : 'Admins can open these admin pages, switch platforms, and manage the team.'
           }
         >
           <Actions>
@@ -523,7 +445,7 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
                 action({
                   confirm: user.is_admin
                     ? `Remove ${user.email}'s admin rights?`
-                    : `Make ${user.email} an admin? They'll see every customer and can change platform and access settings.`,
+                    : `Make ${user.email} an admin? They'll see every member and can change platform and server settings.`,
                   confirmText: user.is_admin ? 'Remove admin' : 'Make admin',
                   path: '/admin',
                   method: 'POST',
@@ -578,10 +500,10 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
   );
 }
 
-export default function AdminCustomersPage() {
+export default function AdminTeamPage() {
   const [selected, setSelected] = useState<number | null>(null);
   return (
-    <AppShell title="Admin — Customers" wide>
+    <AppShell title="Admin — Team" wide>
       <SearchCard onOpen={setSelected} selectedId={selected} />
       {selected != null && <CustomerCard id={selected} onDeleted={() => setSelected(null)} />}
       <SignupsCard />

@@ -51,20 +51,6 @@ type Publishing = {
   byPlatform: { platform: string; posted: number; failed: number }[];
   needsReconnect: { needs_reconnect_at: string; platform: string; display_name: string | null; email: string; reconnect_reason: string | null }[];
 };
-type Business = {
-  mrrUsd: number;
-  planMix: Record<string, number>;
-  paying: number;
-  past_due: number;
-  trialing: number;
-  trials: { conversionRate: number | null; converted: number; ended: number };
-  signups_7d: number;
-  signups_30d: number;
-  canceledThisMonth: number;
-  cancelling: number;
-  accounts_total: number;
-  never_started: number;
-};
 type Storage = {
   local: { bytes: number; files: number };
   bucket: { bytes: number; files: number; checkedAt: string } | null;
@@ -72,7 +58,7 @@ type Storage = {
   mediaRows: number;
   retentionDays: number;
 };
-type Overview = { setup: Part<Setup>; scheduler: Part<Scheduler>; publishing: Part<Publishing>; business: Part<Business>; storage: Part<Storage> };
+type Overview = { setup: Part<Setup>; scheduler: Part<Scheduler>; publishing: Part<Publishing>; storage: Part<Storage> };
 type Alert = { title: string; detail: string | null; active_since: string };
 type Alerts = { alerts: Alert[]; emailsOn: boolean; emailConfigured: boolean };
 type FailedPost = { id: number; updated_at: string; platform: string; display_name: string | null; email: string; error_message: string | null };
@@ -530,42 +516,6 @@ function VersionSection() {
   );
 }
 
-function BusinessSection({ b }: { b: Part<Business> }) {
-  if (failed(b)) {
-    return (
-      <Section title="Business">
-        <CheckList>
-          <Check level="error" title="Couldn't load" detail={b.error} />
-        </CheckList>
-      </Section>
-    );
-  }
-  const rate = b.trials.conversionRate == null ? '—' : `${Math.round(b.trials.conversionRate * 100)}%`;
-  const mix = Object.entries(b.planMix)
-    .map(([name, n]) => `${name} ${n}`)
-    .join(' · ');
-  return (
-    <Section title="Business">
-      <Tiles>
-        <Tile label="Est. monthly revenue" value={`$${b.mrrUsd.toFixed(2)}`} sub={mix || 'No paying customers yet'} />
-        <Tile label="Paying customers" value={String(b.paying)} sub={b.past_due ? `${b.past_due} with a failed payment` : ''} />
-        <Tile label="On free trial" value={String(b.trialing)} />
-        <Tile label="Trial → paid" value={rate} sub={`${b.trials.converted} of ${b.trials.ended} finished trials (90 days)`} />
-        <Tile label="Signups" value={String(b.signups_7d)} sub={`last 7 days · ${b.signups_30d} in 30 days`} />
-        <Tile
-          label="Cancellations"
-          value={String(b.canceledThisMonth)}
-          sub={`ended this month · ${b.cancelling} cancelling at period end`}
-        />
-      </Tiles>
-      <p className="text-sm text-muted-foreground">
-        {b.accounts_total} accounts in total, {b.never_started} never started a trial. Counts exclude admins and logins given access by hand;
-        revenue uses list prices (a yearly plan counts as a twelfth).
-      </p>
-    </Section>
-  );
-}
-
 function StorageSection({ s }: { s: Part<Storage> }) {
   if (failed(s)) {
     return (
@@ -627,7 +577,6 @@ export default function AdminOverviewPage() {
       <VersionSection />
       {data && (
         <>
-          <BusinessSection b={data.business} />
           <StorageSection s={data.storage} />
         </>
       )}
