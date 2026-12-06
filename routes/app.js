@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.js';
-import { billingConfigured, planBanner } from '../lib/billing.js';
+import { billingConfigured, planBanner, canUsePlatform } from '../lib/billing.js';
+import { connectablePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
 import { smtpConfigured } from '../lib/config.js';
 
 // Startup data for the React front end (web/): what the EJS templates get from res.locals and
@@ -32,5 +33,17 @@ router.get(
     });
   })
 );
+
+// The Accounts page's connect options (what views/accounts.ejs got from its route): the
+// platforms this server offers, which are switched on, and which this account can't use
+// without a paid plan (the free plan covers only FREE_PLATFORMS).
+router.get('/connect-options', (req, res) => {
+  const enabledIds = PLATFORM_IDS.filter(isPlatformOffered);
+  res.json({
+    platforms: connectablePlatforms(),
+    enabledIds,
+    lockedIds: enabledIds.filter((id) => !canUsePlatform(req.user, id)),
+  });
+});
 
 export default router;

@@ -21,6 +21,8 @@ export type SocialAccount = {
   display_name: string;
   avatar_url: string | null;
   needs_reconnect_at: string | null;
+  reconnect_reason?: string | null;
+  token_expires_at?: string | null;
   expires_soon?: boolean;
 };
 

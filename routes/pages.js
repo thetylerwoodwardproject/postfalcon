@@ -122,7 +122,7 @@ router.get(
   })
 );
 
-router.get('/analytics', requirePageAuth, (req, res) => {
+router.get('/analytics', requirePageAuth, serveWebApp, (req, res) => {
   res.render('analytics', {
     email: req.user.email,
     emailVerified: Boolean(req.user.email_verified_at),
@@ -130,7 +130,7 @@ router.get('/analytics', requirePageAuth, (req, res) => {
   });
 });
 
-router.get('/accounts', requirePageAuth, (req, res) => {
+router.get('/accounts', requirePageAuth, serveWebApp, (req, res) => {
   const enabledIds = PLATFORM_IDS.filter(isPlatformOffered);
   res.render('accounts', {
     email: req.user.email,
@@ -147,8 +147,8 @@ router.get('/accounts', requirePageAuth, (req, res) => {
   });
 });
 
-// Moved to React (web/src/pages/settings.tsx): serveWebApp sends the built app, and the EJS
-// view below is only used while web/dist hasn't been built.
+// Moved to React (web/src/pages/): serveWebApp sends the built app, and the EJS view after it
+// is only used while web/dist hasn't been built. Same for /analytics and /accounts above.
 router.get('/settings', requirePageAuth, serveWebApp, (req, res) => {
   res.render('settings', {
     email: req.user.email,
