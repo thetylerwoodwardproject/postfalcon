@@ -358,7 +358,10 @@ img.site-brand-mark {
 .sidebar-email {
   font-size: 0.8rem;
   opacity: 0.75;
-  word-break: break-all;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .theme-toggle-btn {

@@ -276,7 +276,16 @@ stage run it.
 - Startup data: `GET /api/app/bootstrap` (routes/app.js) replaces what EJS got from res.locals (user, siteName,
   logoUrl, billingEnabled, emailEnabled, planBanner); `GET /api/app/connect-options` is the Accounts page's
   platforms/enabledIds/lockedIds. Pages are lazy-loaded chunks (main.tsx); Analytics charts with Recharts. Every page renders inside `components/app-shell.tsx`:
-  always-dark sidebar from `md` up, a top bar + slide-out Sheet menu on phones.
+  shadcn's sidebar-inset layout — a light/dark-aware sidebar from `md` up (collapsible, user menu at the bottom),
+  the page in a rounded panel under a slim header (sidebar toggle, breadcrumb from a "Section — Page" title, optional
+  `actions`), and the same sidebar as a slide-out Sheet on phones. Unlike the EJS pages, the React app's sidebar is
+  not always-dark: the user asked for the stock shadcn look (2026-12-06).
+- Look: shadcn's default neutral theme, values as shipped, in `web/src/index.css` (plus success/warning and
+  `--chart-1`, our blue, for charts). The user picks an accent colour in Settings -> Appearance (`lib/appearance.ts`,
+  `localStorage['postfalcon-accent']`); `public/theme-init.js` stamps it as `data-accent` before paint and
+  `public/accent.css` maps it to `--primary`/`--ring` (React, which bundles that file) and `--color-primary*` (the
+  in-app EJS views, which link it). Buttons, links (`text-primary`) and focus rings follow it, so use `primary` for
+  those and never hardcode a brand colour. A new accent needs light and dark values readable as link text.
 - Same rules as the EJS front end, carried over: API calls through `web/src/lib/api.ts` `api()` (CSRF header on
   writes, 401 -> /login); `toast` (sonner) and `useConfirm()` (components/confirm.tsx), never native
   alert/confirm; colors as CSS variables in `web/src/index.css` with a `[data-theme='dark']` override (the

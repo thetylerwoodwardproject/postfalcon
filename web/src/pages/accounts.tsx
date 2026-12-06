@@ -30,7 +30,7 @@ type ConnectPlatform = {
 type ConnectOptions = { platforms: ConnectPlatform[]; enabledIds: string[]; lockedIds: string[] };
 type Boards = { boards: { id: string; name: string; usable: boolean }[]; selected_board_id: string | null };
 
-const link = 'text-primary underline-offset-4 hover:underline';
+const link = 'font-medium text-primary underline underline-offset-4';
 
 function useConnectOptions() {
   return useQuery({ queryKey: ['connect-options'], queryFn: () => api<ConnectOptions>('/api/app/connect-options') });
