@@ -5753,6 +5753,13 @@ dialog#post-dialog .pv-tab.active {
   object-fit: cover;
 }
 
+/* A single photo or video shows whole, in its own shape (a 9:16 video stays tall), the way
+   the feed shows it, rather than cropped to fill the box. */
+.pv-grid-1 .pv-grid-item img,
+.pv-grid-1 .pv-grid-item video {
+  object-fit: contain;
+}
+
 .pv-grid-more {
   position: absolute;
   inset: 0;
