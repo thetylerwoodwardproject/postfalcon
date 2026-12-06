@@ -355,7 +355,7 @@ function ConnectOptionsSection({ options }: { options: ConnectOptions }) {
   return (
     <section className="grid gap-4">
       <h2 className="text-lg font-semibold">Connect a platform</h2>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="gap-4 lg:columns-2 [&>*]:mb-4 [&>*]:break-inside-avoid">
         {isOn('mastodon') && <MastodonConnect />}
         {(fbOn || igOn) && (
           <ConnectCard id="connect-facebook" platform={fbOn ? 'facebook' : 'instagram'} title={fbLabel}>
