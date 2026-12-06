@@ -119,7 +119,7 @@ describe('pinterest oauth', () => {
     expect(rows[0].metadata).toEqual({ board_id: 'board-1', board_name: 'My Board' });
   });
 
-  it('creates a Postfalcon board for an account with none, in the configured API (sandbox)', async () => {
+  it('creates a Postcaster board for an account with none, in the configured API (sandbox)', async () => {
     process.env.PINTEREST_API_BASE = 'https://api-sandbox.pinterest.com';
     try {
       const client = await loginNewUser();
@@ -145,9 +145,9 @@ describe('pinterest oauth', () => {
 
       const res = await client.get('/api/pinterest/callback').query({ code: 'good-code', state });
       expect(res.status).toBe(302);
-      expect(created.name).toBe('Postfalcon');
+      expect(created.name).toBe('Postcaster');
       const { rows } = await pool.query("SELECT metadata FROM social_accounts WHERE platform = 'pinterest'");
-      expect(rows[0].metadata).toEqual({ board_id: 'sandbox-board', board_name: 'Postfalcon' });
+      expect(rows[0].metadata).toEqual({ board_id: 'sandbox-board', board_name: 'Postcaster' });
     } finally {
       delete process.env.PINTEREST_API_BASE;
     }
@@ -191,7 +191,7 @@ describe('pinterest reconnect', () => {
           const u = String(url);
           if (u === 'https://api.pinterest.com/v5/oauth/token') return jsonResponse({ access_token: 'at-new', expires_in: 2592000 });
           if (u === 'https://api.pinterest.com/v5/user_account') return jsonResponse({ username: 'keeper' });
-          if (u.startsWith('https://api.pinterest.com/v5/boards?')) return jsonResponse({ items: [{ id: 'sandbox-1', name: 'Postfalcon' }] });
+          if (u.startsWith('https://api.pinterest.com/v5/boards?')) return jsonResponse({ items: [{ id: 'sandbox-1', name: 'Postcaster' }] });
           throw new Error(`unexpected fetch: ${u}`);
         })
       );

@@ -65,19 +65,18 @@ export function AppLink({ href, ...props }: React.ComponentProps<'a'> & { href: 
   return <a href={href} {...props} />;
 }
 
+// The radio tower mark (public/favicon.svg), or the logo an admin uploaded in its place.
 function BrandMark({ logoUrl }: { logoUrl: string | null }) {
   if (logoUrl) return <img src={logoUrl} alt="" className="size-8 shrink-0 rounded-lg object-cover" />;
   return (
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-      <svg viewBox="0 0 40 40" aria-hidden="true" className="size-6">
-        <path
-          fillRule="evenodd"
-          fill="currentColor"
-          transform="rotate(20 21.5 20)"
-          d="M13 9Q13 8 14 8L22 8C26.4 8 30 11.6 30 16 30 20.4 26.4 24 22 24L20 24 20 31Q20 32 19 32L14 32Q13 32 13 31ZM20 12L22 12C24.5 12 26 13.8 26 16 26 18.2 24.5 20 22 20L20 20Z"
-        />
-      </svg>
-    </span>
+    <svg viewBox="0 0 40 40" aria-hidden="true" className="size-8 shrink-0">
+      <rect width="40" height="40" rx="9" fill="#1f2430" />
+      <g fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M13.8 34 20 16.5 26.2 34M20 16.5v-3M16.9 25.3h6.2M15.4 29.7h9.2" />
+        <path d="M15.2 7.4a6.8 6.8 0 0 0 0 9.6M24.8 7.4a6.8 6.8 0 0 1 0 9.6M11.6 3.8a11.9 11.9 0 0 0 0 16.8M28.4 3.8a11.9 11.9 0 0 1 0 16.8" />
+      </g>
+      <circle cx="20" cy="12.2" r="2.7" fill="#ff4d4f" />
+    </svg>
   );
 }
 

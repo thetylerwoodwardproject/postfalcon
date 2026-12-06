@@ -7,18 +7,18 @@ tags: ["Guides", "Troubleshooting"]
 draft: true
 ---
 
-Every social platform hands Postfalcon an access token when you connect an account, and every one
+Every social platform hands Postcaster an access token when you connect an account, and every one
 of those tokens is good for a while, not forever. Which platform you're on determines whether
 that expiry happens silently in the background or eventually needs you to reconnect by hand.
 
 ## The platforms that refresh themselves
 
 **YouTube and TikTok** issue a short-lived access token alongside a longer-lived refresh token.
-Postfalcon uses that refresh token to get a new access token automatically on every publish
+Postcaster uses that refresh token to get a new access token automatically on every publish
 attempt — you should never notice this happening. The one case where it surfaces as a failure
 is if the refresh token itself stops working, which almost always means access was revoked from
-the platform's side (for example, removing Postfalcon from the list of connected apps in your
-Google or TikTok account settings, not anything that happened in Postfalcon). If that happens,
+the platform's side (for example, removing Postcaster from the list of connected apps in your
+Google or TikTok account settings, not anything that happened in Postcaster). If that happens,
 reconnecting the account issues a fresh token pair and clears it.
 
 **Threads** works similarly but without a separate refresh token — it self-refreshes its own
@@ -43,9 +43,9 @@ the old connection first, and any posts that were scheduled against that account
 be rebuilt. If a post already failed because of an expired token, [retry it](/blog/why-did-my-scheduled-post-fail#retrying-a-failed-post)
 once the account is reconnected and it'll go out from there.
 
-## Why this isn't a Postfalcon-specific quirk
+## Why this isn't a Postcaster-specific quirk
 
-This is true of every third-party scheduler, not something particular to how Postfalcon is built —
+This is true of every third-party scheduler, not something particular to how Postcaster is built —
 it's a direct consequence of how each platform's own OAuth implementation works. A tool that
 claims a connection "never expires" is either only supporting platforms that happen to
 self-refresh, or it's quietly failing the same way and just not telling you why.

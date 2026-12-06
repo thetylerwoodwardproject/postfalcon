@@ -493,8 +493,8 @@ describe('admin instance settings', () => {
     expect((await admin.get('/api/app/bootstrap')).body.siteName).toBe('Acme Social');
 
     const reset = await admin.post('/api/admin/settings').send({ site_name: null });
-    expect(reset.body.siteName).toBe('Postfalcon');
-    expect((await request(app).get('/login')).text).toContain('Log in to Postfalcon');
+    expect(reset.body.siteName).toBe('Postcaster');
+    expect((await request(app).get('/login')).text).toContain('Log in to Postcaster');
   });
 
   it('turns the public website off: / goes to log in, the blog 404s, the sitemap drops the marketing pages', async () => {
@@ -1104,7 +1104,7 @@ describe('safeguards', () => {
     sendMail.mockClear();
 
     expect((await admin.delete(`/api/admin/users/${rows[0].id}`)).status).toBe(204);
-    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'goner@example.com', subject: 'Your Postfalcon account was deleted' }));
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: 'goner@example.com', subject: 'Your Postcaster account was deleted' }));
   });
 
   it("doesn't offer a platform with its id set but its secret missing", async () => {

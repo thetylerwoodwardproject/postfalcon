@@ -11,12 +11,12 @@ heroGradient: ["#1c93e3", "#5ac8fa"]
 Telegram's own apps can schedule a single message: hold the send button and pick a time. That's
 fine for one post. If you run a channel and plan a week of posts at a time, want to see them on a
 calendar, or post the same thing to Bluesky or Mastodon too, a scheduler is easier. Here's how to
-set one up with Postfalcon.
+set one up with Postcaster.
 
 ## How it works: a bot posts for you
 
 Telegram doesn't let outside apps sign in as you. Instead, you create a **bot**, a small Telegram
-account you control, and make it an admin of your channel. Postfalcon uses the bot to post.
+account you control, and make it an admin of your channel. Postcaster uses the bot to post.
 The bot only has the rights you give it, and you can remove it from the channel at any time.
 
 ## Step 1: create the bot
@@ -34,12 +34,12 @@ The bot only has the rights you give it, and you can remove it from the channel 
 2. Search for your bot's username and add it.
 3. Make sure **Post messages** is switched on. It doesn't need any other rights.
 
-## Step 3: connect it to Postfalcon
+## Step 3: connect it to Postcaster
 
 1. [Sign up](/signup) (or log in) and open **Accounts**.
 2. In the **Telegram** card, paste the bot token and your channel's handle (like `@mychannel`) or,
    for a private channel, its numeric chat ID.
-3. Click **Connect Telegram**. Postfalcon checks that the bot can actually see and post to the
+3. Click **Connect Telegram**. Postcaster checks that the bot can actually see and post to the
    channel before saving anything, so if a step was missed you'll find out now, not when a post
    fails.
 
@@ -69,7 +69,7 @@ them in the composer. One post goes to each. See
 
 ## What it costs
 
-Nothing. Postfalcon is open source and runs on your own server, with every feature included
+Nothing. Postcaster is open source and runs on your own server, with every feature included
 and no limits on accounts or posts.
 
 [Start scheduling Telegram posts →](/signup)

@@ -6,7 +6,7 @@ import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logger } from '../lib/logger.js';
 
-// Meta calls these server-to-server when someone removes Postfalcon from their Threads
+// Meta calls these server-to-server when someone removes Postcaster from their Threads
 // account ("Uninstall callback URL") or asks for their data to be deleted ("Delete callback
 // URL") — both required fields in the Threads use case settings. Each POST carries a
 // `signed_request`, authenticated by HMAC with the app secret rather than a session, so this
@@ -41,7 +41,7 @@ function threadsUserId(req, res) {
   return String(data.user_id);
 }
 
-// The user removed Postfalcon from Threads: drop the now-useless token and flag the account,
+// The user removed Postcaster from Threads: drop the now-useless token and flag the account,
 // so it shows "Needs reconnecting" (and scheduled posts fail clearly) rather than vanishing
 // along with the user's posts. Setting needs_reconnect_at in the same UPDATE keeps the
 // migration-022 trigger from clearing the flag over the token change.
@@ -54,7 +54,7 @@ router.post(
     const { rowCount } = await pool.query(
       `UPDATE social_accounts
        SET access_token = '', refresh_token = NULL, needs_reconnect_at = now(),
-           reconnect_reason = 'Postfalcon was removed from this Threads account.'
+           reconnect_reason = 'Postcaster was removed from this Threads account.'
        WHERE platform = 'threads' AND external_account_id = $1`,
       [userId]
     );
@@ -86,7 +86,7 @@ router.post(
 router.get('/deletion-status', (req, res) => {
   res
     .type('text/plain')
-    .send('Your Postfalcon data deletion request has been completed. All data for that account has been deleted.');
+    .send('Your Postcaster data deletion request has been completed. All data for that account has been deleted.');
 });
 
 export default router;

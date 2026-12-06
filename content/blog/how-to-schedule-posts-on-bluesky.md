@@ -9,7 +9,7 @@ heroGradient: ["#0560ff", "#4f9bff"]
 ---
 
 If you post on Bluesky regularly, you've probably wanted to write a few posts in one sitting and
-have them go out over the week. Here's how to do that with Postfalcon, step by step.
+have them go out over the week. Here's how to do that with Postcaster, step by step.
 
 ## What you need first: an app password
 
@@ -20,18 +20,18 @@ login.
 
 1. In Bluesky, open **Settings → Privacy and security → App passwords** (or go straight to
    [bsky.app/settings/app-passwords](https://bsky.app/settings/app-passwords)).
-2. Click **Add app password** and give it a name you'll recognise, like "Postfalcon".
+2. Click **Add app password** and give it a name you'll recognise, like "Postcaster".
 3. Copy the password it shows you. It looks like `xxxx-xxxx-xxxx-xxxx`, and Bluesky only shows it
    once.
 
-## Connect Bluesky to Postfalcon
+## Connect Bluesky to Postcaster
 
 1. [Sign up](/signup) (or log in) and open **Accounts**.
 2. In the **Bluesky** card, enter your handle (for example `you.bsky.social`) and the app
    password you just made.
 3. Click **Connect Bluesky**. Your account appears in the list straight away.
 
-If you ever want to cut Postfalcon off, delete the app password in Bluesky's settings. Nothing
+If you ever want to cut Postcaster off, delete the app password in Bluesky's settings. Nothing
 else changes.
 
 ## Schedule your first post
@@ -43,7 +43,7 @@ else changes.
    screen readers.
 4. Choose the date and time, then **Schedule**.
 
-Postfalcon publishes it at that time, whether or not your computer is on. Links, @mentions and
+Postcaster publishes it at that time, whether or not your computer is on. Links, @mentions and
 #hashtags come out clickable, just as if you'd typed them in the Bluesky app.
 
 A few things to know:
@@ -51,7 +51,7 @@ A few things to know:
 - **Images, not video (yet).** Video posts to Bluesky aren't supported yet; attach images or
   post video from the app.
 - **Times are in your own time zone.** The calendar shows them the way you'd expect, and
-  Postfalcon handles the conversion.
+  Postcaster handles the conversion.
 - **Something went wrong?** If a post can't be published (say you deleted the app password), it
   shows as failed on the calendar with the reason, and you can fix it and retry.
 
@@ -70,7 +70,7 @@ repeat daily, weekly or monthly instead of writing it again each time. See
 
 ## What it costs
 
-Nothing. Postfalcon is open source and runs on your own server, with every feature included
+Nothing. Postcaster is open source and runs on your own server, with every feature included
 and no limits on accounts or posts.
 
 [Start scheduling Bluesky posts →](/signup)

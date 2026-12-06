@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/theme-init.js?v=<%= assetVersion %>"></script>
 <meta name="color-scheme" content="light dark">
-<title>Postfalcon — Schedule your social posts in one place</title>
-<meta name="description" content="Schedule social posts on one calendar and Postfalcon publishes them on time. Open source, self-hostable, with an API and MCP server for AI agents.">
+<title>Postcaster — Schedule your social posts in one place</title>
+<meta name="description" content="Schedule social posts on one calendar and Postcaster publishes them on time. Open source, self-hostable, with an API and MCP server for AI agents.">
 <%- include('partials/social-meta', { seo: {
-  title: 'Postfalcon — Schedule your social posts in one place',
-  description: `Schedule social posts on one calendar and Postfalcon publishes them on time. Open source, self-hostable, with an API and MCP server for AI agents.`,
+  title: 'Postcaster — Schedule your social posts in one place',
+  description: `Schedule social posts on one calendar and Postcaster publishes them on time. Open source, self-hostable, with an API and MCP server for AI agents.`,
   path: '/',
 } }) %>
 <script type="application/ld+json">
@@ -29,7 +29,7 @@
       "@type": "Organization",
       name: siteName,
       url: `${process.env.BASE_URL}/`,
-      logo: `${process.env.BASE_URL}/images/postfalcon-icon.png`,
+      logo: `${process.env.BASE_URL}/images/postcaster-icon.png`,
       sameAs: ["https://github.com/postfalcon/postfalcon"],
     },
   ],
@@ -101,7 +101,7 @@
         const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
         const tomorrow = addDays(today, 1);
 
-        const mockPost = 'Ship note v2.1: recurring posts and outbound webhooks are here 🎉 Set a post up once and Postfalcon keeps it going.';
+        const mockPost = 'Ship note v2.1: recurring posts and outbound webhooks are here 🎉 Set a post up once and Postcaster keeps it going.';
         const mockWhen = tomorrow.toLocaleString('en-US', { month: 'short', day: 'numeric' }) + ', 9:00 AM';
         const mockDate = tomorrow.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -154,9 +154,9 @@
               <div class="mock-field">
                 <span class="mock-label">Post to</span>
                 <div class="mock-accounts">
-                  <span class="mock-chip is-selected"><span class="mock-avatar" style="--b: <%= M %>">P<svg viewBox="0 0 24 24"><use href="#pi-mastodon"></use></svg></span>@postfalcon</span>
+                  <span class="mock-chip is-selected"><span class="mock-avatar" style="--b: <%= M %>">P<svg viewBox="0 0 24 24"><use href="#pi-mastodon"></use></svg></span>@postcaster</span>
                   <span class="mock-chip is-selected"><span class="mock-avatar" style="--b: <%= B %>">P<svg viewBox="0 0 24 24"><use href="#pi-bluesky"></use></svg></span>postfalcon.co</span>
-                  <span class="mock-chip"><span class="mock-avatar" style="--b: <%= T %>">P<svg viewBox="0 0 24 24"><use href="#pi-telegram"></use></svg></span>Postfalcon news</span>
+                  <span class="mock-chip"><span class="mock-avatar" style="--b: <%= T %>">P<svg viewBox="0 0 24 24"><use href="#pi-telegram"></use></svg></span>Postcaster news</span>
                 </div>
               </div>
               <div class="mock-field">
@@ -176,13 +176,13 @@
               <div class="mock-field">
                 <span class="mock-label">Preview</span>
                 <div class="mock-pv-tabs">
-                  <span class="is-active"><span class="mock-avatar" style="--b: <%= M %>">P<svg viewBox="0 0 24 24"><use href="#pi-mastodon"></use></svg></span>@postfalcon</span>
+                  <span class="is-active"><span class="mock-avatar" style="--b: <%= M %>">P<svg viewBox="0 0 24 24"><use href="#pi-mastodon"></use></svg></span>@postcaster</span>
                   <span><span class="mock-avatar" style="--b: <%= B %>">P<svg viewBox="0 0 24 24"><use href="#pi-bluesky"></use></svg></span>postfalcon.co</span>
                 </div>
                 <div class="mock-pv-card">
                   <div class="mock-pv-head">
                     <span class="mock-avatar is-large" style="--b: <%= M %>">P<svg viewBox="0 0 24 24"><use href="#pi-mastodon"></use></svg></span>
-                    <span><strong>@postfalcon</strong><small><%= mockWhen %> &middot; Mastodon</small></span>
+                    <span><strong>@postcaster</strong><small><%= mockWhen %> &middot; Mastodon</small></span>
                   </div>
                   <p><%= mockPost %></p>
                   <span class="mock-pv-image" aria-hidden="true"></span>
@@ -284,7 +284,7 @@
           <p class="home-overline">Post analytics</p>
           <h2 class="home-h2">See what&rsquo;s working, automatically.</h2>
           <p>
-            A few times a day, Postfalcon pulls fresh view, like, comment, and share counts straight
+            A few times a day, Postcaster pulls fresh view, like, comment, and share counts straight
             from each connected platform&rsquo;s API and lines them up on one chart &mdash; no
             exporting, no switching apps, no spreadsheets.
           </p>
@@ -325,18 +325,18 @@
         <div class="home-window home-why-window" aria-hidden="true">
           <div class="home-window-bar">
             <span></span><span></span><span></span>
-            <span class="home-window-title">your-server &mdash; postfalcon</span>
+            <span class="home-window-title">your-server &mdash; postcaster</span>
           </div>
           <div class="home-window-body home-why-mock">
             <p><span class="home-why-prompt">$</span> curl -fsSL https://postfalcon.co/install.sh | sh</p>
             <p class="home-why-out">Domain or IP address: <span>social.example.com</span></p>
-            <p class="home-why-out">Downloading and starting Postfalcon...</p>
-            <p class="home-why-out">Postfalcon is running. Open https://social.example.com</p>
+            <p class="home-why-out">Downloading and starting Postcaster...</p>
+            <p class="home-why-out">Postcaster is running. Open https://social.example.com</p>
             <p class="home-why-ok">Open source. Self-hosted. <strong>Your data never leaves your server.</strong></p>
           </div>
         </div>
         <div class="home-why-copy">
-          <p class="home-overline">Why Postfalcon</p>
+          <p class="home-overline">Why Postcaster</p>
           <h2 class="home-h2">It runs on your server.</h2>
           <p>
             It&rsquo;s open source and running on this server, so your access tokens live in this
@@ -353,7 +353,7 @@
           <p class="home-overline">Built for AI agents</p>
           <h2 class="home-h2">Hand the calendar to your agent.</h2>
           <p>
-            Postfalcon ships a documented REST API and an MCP server reachable two ways &mdash; a
+            Postcaster ships a documented REST API and an MCP server reachable two ways &mdash; a
             local command for Claude Desktop and Cursor, or a remote URL for Claude.ai connectors,
             Claude Code, Cursor and other MCP clients. Point any of them at your account and
             let it draft, schedule, and reshuffle posts with the same permissions you have.
@@ -368,7 +368,7 @@
         <div class="home-terminal home-agent-chat">
           <div class="home-terminal-head">
             <span class="home-terminal-dots"><i></i><i></i><i></i></span>
-            <span class="home-terminal-label">Claude &middot; connected to Postfalcon</span>
+            <span class="home-terminal-label">Claude &middot; connected to Postcaster</span>
           </div>
           <div class="home-agent-chat-body">
             <p class="home-agent-msg">Schedule this launch note for Mastodon and Bluesky, then queue a recap for next Friday at 5pm.</p>
@@ -421,7 +421,7 @@
           </details>
           <details>
             <summary>Do you ever see my account passwords?</summary>
-            <p>No. You connect each account through that platform&rsquo;s own login screen, except Telegram, which uses a bot token, and Bluesky, which uses an app password you can revoke at any time. Postfalcon never sees, and never stores, your real password.</p>
+            <p>No. You connect each account through that platform&rsquo;s own login screen, except Telegram, which uses a bot token, and Bluesky, which uses an app password you can revoke at any time. Postcaster never sees, and never stores, your real password.</p>
           </details>
         </div>
       </div>
@@ -436,7 +436,7 @@
   </main>
 
   <footer class="landing-footer">
-    <span>&copy; <%= new Date().getFullYear() %> Postfalcon<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
+    <span>&copy; <%= new Date().getFullYear() %> Postcaster<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
     
     <% if (blogEnabled) { %><a href="/blog">Blog</a><% } %>
     <a href="/api-docs">API docs</a>

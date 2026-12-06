@@ -33,7 +33,7 @@ describe('GET /api/app/bootstrap', () => {
       hasGoogle: false,
     });
     expect(res.body.user.createdAt).toBeTruthy();
-    expect(res.body.siteName).toBe('Postfalcon');
+    expect(res.body.siteName).toBe('Postcaster');
     expect(res.body.domain).toBe(new URL(process.env.BASE_URL).host);
     expect(res.body.logoUrl).toBeNull();
     // Nothing about plans or billing any more.

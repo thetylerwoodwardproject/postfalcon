@@ -199,7 +199,7 @@ function protectedResourceMetadata(req, res) {
     resource: mcpResourceUrl(),
     authorization_servers: [issuer()],
     bearer_methods_supported: ['header'],
-    resource_name: res.locals.siteName || 'Postfalcon',
+    resource_name: res.locals.siteName || 'Postcaster',
     resource_documentation: `${issuer()}/api-docs`,
   });
 }

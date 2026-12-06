@@ -14,7 +14,7 @@ It helps to include:
 - the version or commit (Admin → Overview → Version shows both), and whether it's a Docker or
   source install
 
-Postfalcon is maintained by one person, so replies aren't instant, but every report is read.
+Postcaster is maintained by one person, so replies aren't instant, but every report is read.
 You'll get an answer within a few days saying whether the problem is confirmed and what happens
 next. Once a fix is released, the advisory is published and you're credited, unless you'd
 rather not be.

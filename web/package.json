@@ -1,5 +1,5 @@
 {
-  "name": "postfalcon-web",
+  "name": "postcaster-web",
   "private": true,
   "type": "module",
   "scripts": {

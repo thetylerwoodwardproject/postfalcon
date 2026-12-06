@@ -1,9 +1,9 @@
 #!/bin/sh
-# Postfalcon one-line installer:
+# Postcaster one-line installer:
 #
 #   curl -fsSL https://postfalcon.co/install.sh | sh
 #
-# Sets up Postfalcon with Docker in ~/postfalcon: checks Docker (offering to install it), asks
+# Sets up Postcaster with Docker in ~/postfalcon: checks Docker (offering to install it), asks
 # for the domain, generates the secrets, downloads the compose file and starts the published
 # image (ghcr.io/postfalcon/postfalcon). Nothing else on the machine is changed. Read it first if
 # you like: it's short, and README.md has the same steps by hand.
@@ -40,7 +40,7 @@ random_hex() {
   fi
 }
 
-say "Postfalcon installer"
+say "Postcaster installer"
 say ""
 
 # 1. Docker -----------------------------------------------------------------------------------
@@ -72,14 +72,14 @@ $DOCKER compose version >/dev/null 2>&1 ||
 
 # 2. An existing install is never touched -------------------------------------------------------
 if [ -f "$DIR/.env" ]; then
-  say "Postfalcon is already installed in $DIR, so nothing was changed."
+  say "Postcaster is already installed in $DIR, so nothing was changed."
   say "To update it:  cd $DIR && $DOCKER compose pull && $DOCKER compose up -d"
   exit 0
 fi
 
 # 3. The address --------------------------------------------------------------------------------
 if [ -z "$DOMAIN" ]; then
-  say "Which address will people use to reach Postfalcon?"
+  say "Which address will people use to reach Postcaster?"
   say "  - a domain whose DNS points at this server, e.g. social.example.com"
   say "  - or, just to try it out, this machine's IP address or localhost"
   ask "Domain or IP address: "
@@ -118,7 +118,7 @@ grep -q "^SESSION_SECRET=$SESSION_SECRET\$" .env && grep -q "^POSTGRES_PASSWORD=
   fail "Couldn't write the settings to $DIR/.env."
 
 # 5. Start ---------------------------------------------------------------------------------------
-say "Downloading and starting Postfalcon (the first time takes a minute or two)..."
+say "Downloading and starting Postcaster (the first time takes a minute or two)..."
 $DOCKER compose pull --quiet
 $DOCKER compose up -d
 
@@ -137,14 +137,14 @@ done
 
 say ""
 if [ "$status" != "healthy" ]; then
-  say "Postfalcon started but isn't answering yet. Its log so far:"
+  say "Postcaster started but isn't answering yet. Its log so far:"
   $DOCKER compose logs app --tail 30 || true
   say ""
   say "Check again in a minute with:  cd $DIR && $DOCKER compose ps"
   exit 1
 fi
 
-say "Postfalcon is running."
+say "Postcaster is running."
 say ""
 say "  Open https://$DOMAIN and choose Sign up."
 say "  The first account becomes the admin, so create yours now."
@@ -166,5 +166,5 @@ say "  Update later:        cd $DIR && $DOCKER compose pull && $DOCKER compose u
 say "  Logs:                cd $DIR && $DOCKER compose logs -f app"
 say "  Next steps:          https://github.com/postfalcon/postfalcon#after-installing"
 say ""
-say "  Postfalcon is free and open source. If it's useful, a star helps others find it:"
+say "  Postcaster is free and open source. If it's useful, a star helps others find it:"
 say "  https://github.com/postfalcon/postfalcon"

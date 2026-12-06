@@ -11,11 +11,11 @@ heroGradient: ["#563acc", "#8c8dff"]
 Mastodon has no algorithm deciding when people see your posts: they show up in followers'
 timelines in the order they're posted. That makes timing matter, and it's why scheduling helps.
 Write when you have time, publish when your followers are awake. Here's how to do it with
-Postfalcon.
+Postcaster.
 
 ## Connect your Mastodon account
 
-Mastodon is made of many separate servers (instances), so the first thing Postfalcon needs is
+Mastodon is made of many separate servers (instances), so the first thing Postcaster needs is
 which one you're on.
 
 1. [Sign up](/signup) (or log in) and open **Accounts**.
@@ -24,7 +24,7 @@ which one you're on.
 3. Click **Connect Mastodon**. You're sent to your own instance's login page, where you approve
    access, and then come back with the account connected.
 
-Postfalcon never sees your Mastodon password, only the access your instance grants it. You can
+Postcaster never sees your Mastodon password, only the access your instance grants it. You can
 revoke it any time from your instance's settings, under **Authorized apps**.
 
 ## Schedule a post
@@ -36,7 +36,7 @@ revoke it any time from your instance's settings, under **Authorized apps**.
    rely on it, and plenty of others won't boost an image that doesn't have it.
 4. Choose a date and time, then **Schedule**.
 
-At that time Postfalcon posts it to your instance, and it appears exactly like a post you wrote
+At that time Postcaster posts it to your instance, and it appears exactly like a post you wrote
 in the app.
 
 ## Hashtags work differently here
@@ -65,7 +65,7 @@ separately and tells you if one is over. See
 
 ## What it costs
 
-Nothing. Postfalcon is open source and runs on your own server, with every feature included
+Nothing. Postcaster is open source and runs on your own server, with every feature included
 and no limits on accounts or posts.
 
 [Start scheduling Mastodon posts →](/signup)

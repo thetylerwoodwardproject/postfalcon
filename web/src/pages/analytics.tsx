@@ -322,7 +322,7 @@ export default function AnalyticsPage() {
 
   const empty =
     data?.postsPosted === 0
-      ? 'Nothing published yet. Once Postfalcon publishes a post, its numbers show up here.'
+      ? 'Nothing published yet. Once Postcaster publishes a post, its numbers show up here.'
       : data?.postsWithMetrics === 0
         ? 'Metrics are fetched every few hours after a post goes out, so check back soon.'
         : null;

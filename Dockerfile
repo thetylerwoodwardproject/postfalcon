@@ -1,4 +1,4 @@
-# Postfalcon app image. docker-compose.yml runs it next to Postgres and Caddy; see README.md.
+# Postcaster app image. docker-compose.yml runs it next to Postgres and Caddy; see README.md.
 
 # The React front end (web/), built in its own stage so its build tools stay out of the image:
 # only web/dist is copied across.

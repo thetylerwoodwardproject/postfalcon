@@ -548,7 +548,7 @@ router.post(
     }
     const token = await createToken(user.id, 'email_verification', ONE_DAY_MS);
     const verifyUrl = `${process.env.BASE_URL}/api/auth/verify-email?token=${token}`;
-    await sendMail({ to: user.email, subject: 'Verify your Postfalcon email', text: `Verify your email: ${verifyUrl}` });
+    await sendMail({ to: user.email, subject: 'Verify your Postcaster email', text: `Verify your email: ${verifyUrl}` });
     // emailConfigured false = it was only logged; the page says so rather than claiming "sent".
     res.json({ emailConfigured: smtpConfigured() });
   })
@@ -599,7 +599,7 @@ router.delete(
     // The same notice as deleting your own account, so nobody's account just disappears.
     await sendMail({
       to: user.email,
-      subject: 'Your Postfalcon account was deleted',
+      subject: 'Your Postcaster account was deleted',
       text: 'Your account and all its data were deleted by the site administrator. Reply to this email if you think this was a mistake.',
     }).catch((err) => req.log.warn({ err }, 'could not send account deletion notice'));
     res.status(204).end();

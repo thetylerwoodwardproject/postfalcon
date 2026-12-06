@@ -80,7 +80,7 @@ router.get(
     // A Pin always belongs to a board — pick the account's first one now rather than building
     // a board-picker UI; stored in metadata (same place Mastodon keeps its instance domain).
     // An account with no boards (any new account, and always in the API sandbox — see
-    // pinterestApiBase()) gets a "Postfalcon" board created for it.
+    // pinterestApiBase()) gets a "Postcaster" board created for it.
     const auth = { Authorization: `Bearer ${sandboxToken() || token.access_token}` };
     const boardsRes = await fetch(`${pinterestApiBase()}/v5/boards?page_size=1`, { headers: auth });
     const boards = await boardsRes.json().catch(() => ({}));
@@ -89,7 +89,7 @@ router.get(
       const createRes = await fetch(`${pinterestApiBase()}/v5/boards`, {
         method: 'POST',
         headers: { ...auth, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Postfalcon', description: 'Pins published with Postfalcon', privacy: 'PUBLIC' }),
+        body: JSON.stringify({ name: 'Postcaster', description: 'Pins published with Postcaster', privacy: 'PUBLIC' }),
       });
       const created = await createRes.json().catch(() => null);
       board = createRes.ok ? created : null;
@@ -97,7 +97,7 @@ router.get(
         req.log.warn({ status: createRes.status, body: created }, 'pinterest board creation failed');
         return res
           .status(400)
-          .send('Your Pinterest account has no boards and Postfalcon could not create one — create a board on Pinterest and try again.');
+          .send('Your Pinterest account has no boards and Postcaster could not create one — create a board on Pinterest and try again.');
       }
     }
 

@@ -216,7 +216,7 @@ function WebhooksCard() {
       <CardHeader>
         <CardTitle>Outbound webhooks</CardTitle>
         <CardDescription>
-          Postfalcon POSTs a JSON payload to your endpoint when a post is published or fails. Each delivery is signed with{' '}
+          Postcaster POSTs a JSON payload to your endpoint when a post is published or fails. Each delivery is signed with{' '}
           <code className="rounded bg-muted px-1 font-mono text-xs">X-Postfalcon-Signature: sha256=&lt;hex&gt;</code>, an HMAC-SHA256 of the raw
           body using the signing secret.
         </CardDescription>
@@ -257,7 +257,7 @@ function WebhooksCard() {
               id="webhook-url"
               type="url"
               required
-              placeholder="https://example.com/hooks/postfalcon"
+              placeholder="https://example.com/hooks/postcaster"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
             />

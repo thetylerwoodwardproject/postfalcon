@@ -1,13 +1,13 @@
-# Postfalcon
+# Postcaster
 
 Open-source social media scheduler. Write a post once, schedule it on a calendar, and
-Postfalcon publishes it on time to **Mastodon, Bluesky, Facebook, Instagram, Threads,
+Postcaster publishes it on time to **Mastodon, Bluesky, Facebook, Instagram, Threads,
 Telegram, YouTube, TikTok, Pinterest and LinkedIn** (X is built in too, for anyone on a paid
 X API plan).
 
-If Postfalcon is useful to you, a ⭐ on GitHub helps it get listed in directories.
+If Postcaster is useful to you, a ⭐ on GitHub helps it get listed in directories.
 
-![The Postfalcon calendar: a month of scheduled and published posts across five channels](docs/screenshots/calendar.png)
+![The Postcaster calendar: a month of scheduled and published posts across five channels](docs/screenshots/calendar.png)
 
 - **Calendar** with drag-to-reschedule, drafts and a failed-posts view
 - **Cross-posting**: one composer, many channels, with per-platform options (TikTok privacy,
@@ -61,7 +61,7 @@ curl -fsSL https://postfalcon.co/install.sh | sh
 ```
 
 It checks for Docker (and offers to install it), asks for your domain, generates the passwords,
-and starts Postfalcon in `~/postfalcon` from the published image. It changes nothing else on the
+and starts Postcaster in `~/postfalcon` from the published image. It changes nothing else on the
 machine and never overwrites an existing install. To read it before running it:
 
 ```bash
@@ -97,7 +97,7 @@ curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker $USER      # then log out and back in
 ```
 
-Then get Postfalcon:
+Then get Postcaster:
 
 ```bash
 git clone https://github.com/postfalcon/postfalcon.git
@@ -269,7 +269,7 @@ a personal server needs.
   - URL-based clients that let you set a header (Claude Code, Cursor): connect to
     `<BASE_URL>/mcp` with the header `Authorization: Bearer <your token>`.
   - Connectors that sign in with OAuth (Claude.ai custom connectors): add `<BASE_URL>/mcp` as
-    the connector URL, log in to Postfalcon and approve. No token to copy; connected apps are
+    the connector URL, log in to Postcaster and approve. No token to copy; connected apps are
     listed (and can be disconnected) under **Settings → API access**.
   - Local clients (Claude Desktop, Cursor's `command` setting): run `npm run mcp` with
     `POSTFALCON_BASE_URL` and `POSTFALCON_API_TOKEN` set.
@@ -355,5 +355,5 @@ Please report vulnerabilities privately, not in a public issue. See [SECURITY.md
 ## License
 
 [GNU Affero General Public License v3.0](LICENSE) or later. You're free to use, change and
-self-host Postfalcon. If you offer a modified version to other people over a network, you
+self-host Postcaster. If you offer a modified version to other people over a network, you
 must make your changes available to them under the same license.

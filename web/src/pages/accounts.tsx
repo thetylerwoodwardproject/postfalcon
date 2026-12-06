@@ -378,7 +378,7 @@ function ConnectOptionsSection({ options }: { options: ConnectOptions }) {
             {p.hint && <Hint>{p.hint}</Hint>}
             {p.id === 'youtube' && (
               <Hint>
-                Postfalcon uses YouTube API Services. By connecting, you agree to the{' '}
+                Postcaster uses YouTube API Services. By connecting, you agree to the{' '}
                 <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener" className={link}>
                   YouTube Terms of Service
                 </a>

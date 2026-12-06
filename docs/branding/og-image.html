@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- Source of public/og-image.png, the 1200x630 link-preview card (og:image) for the landing,
-     pricing, API docs and blog pages. Platform marks are copied from views/partials/platform-icons.ejs.
+     API docs and blog pages. Platform marks are copied from views/partials/platform-icons.ejs.
      To re-render after editing (Windows, Edge):
      msedge --headless --hide-scrollbars --window-size=1200,630 --screenshot=public/og-image.png docs/branding/og-image.html
+     (or any headless Chromium at 1200x630, e.g. Playwright's page.screenshot).
      Blog card art (public/images/blog/<slug>.svg) gets its PNG for link previews the same way:
      msedge --headless --hide-scrollbars --window-size=1200,675 --screenshot=public/images/blog/<slug>.png public/images/blog/<slug>.svg -->
 <html lang="en">
@@ -33,14 +34,14 @@
     position: absolute;
     width: 620px; height: 620px;
     right: -180px; top: -260px;
-    background: radial-gradient(circle, rgba(109,77,255,0.35), transparent 65%);
+    background: radial-gradient(circle, rgba(255,77,79,0.28), transparent 65%);
   }
   .wrap { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
   .brand { display: flex; align-items: center; gap: 18px; font-size: 40px; font-weight: 700; letter-spacing: -0.01em; }
   .brand svg { width: 64px; height: 64px; }
   h1 { margin-top: 54px; font-size: 76px; line-height: 1.05; font-weight: 800; letter-spacing: -0.03em; }
   .mark { position: relative; white-space: nowrap; }
-  .mark svg { position: absolute; left: -4px; bottom: -14px; width: calc(100% + 8px); height: 24px; color: #6d4dff; z-index: -1; }
+  .mark svg { position: absolute; left: -4px; bottom: -14px; width: calc(100% + 8px); height: 24px; color: #ff4d4f; z-index: -1; }
   .lead { margin-top: 30px; font-size: 30px; color: #9ca0ac; }
   .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; }
   .tiles { display: flex; gap: 12px; }
@@ -68,13 +69,18 @@
 <div class="wrap">
   <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
   <rect width="40" height="40" rx="9" fill="#1f2430"/>
-  <path fill-rule="evenodd" fill="#ffffff" transform="rotate(20 21.5 20)" d="M13 9Q13 8 14 8L22 8C26.4 8 30 11.6 30 16 30 20.4 26.4 24 22 24L20 24 20 31Q20 32 19 32L14 32Q13 32 13 31ZM20 12L22 12C24.5 12 26 13.8 26 16 26 18.2 24.5 20 22 20L20 20Z"/>
-</svg><span>Postfalcon</span></div>
+  <g fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13.8 34 20 16.5 26.2 34M20 16.5v-3"/>
+    <path d="M16.9 25.3h6.2M15.4 29.7h9.2"/>
+    <path d="M15.2 7.4a6.8 6.8 0 0 0 0 9.6M24.8 7.4a6.8 6.8 0 0 1 0 9.6"/>
+    <path d="M11.6 3.8a11.9 11.9 0 0 0 0 16.8M28.4 3.8a11.9 11.9 0 0 1 0 16.8"/>
+  </g>
+  <circle cx="20" cy="12.2" r="2.7" fill="#ff4d4f"/>
+</svg><span>Postcaster</span></div>
   <h1>Post everywhere, by hand<br>or <span class="mark">by agent.<svg viewBox="0 0 320 22" preserveAspectRatio="none"><path d="M5 14C70 5 150 5 210 10s70 6 105 1" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/></svg></span></h1>
-  <p class="lead">Open-source social media scheduler. Self-host it free, or let us run it.</p>
+  <p class="lead">Open-source social media scheduler that runs on your own server.</p>
   <div class="foot">
     <div class="tiles"><span class="tile" style="background:#6364FF"><svg><use href="#pi-mastodon"/></svg></span><span class="tile" style="background:#1185FE"><svg><use href="#pi-bluesky"/></svg></span><span class="tile" style="background:#24262f"><svg><use href="#pi-threads"/></svg></span><span class="tile" style="background:#1877F2"><svg><use href="#pi-facebook"/></svg></span><span class="tile" style="background:#E1306C"><svg><use href="#pi-instagram"/></svg></span><span class="tile" style="background:#0A66C2"><svg><use href="#pi-linkedin"/></svg></span><span class="tile" style="background:#E60023"><svg><use href="#pi-pinterest"/></svg></span><span class="tile" style="background:#FF0000"><svg><use href="#pi-youtube"/></svg></span><span class="tile" style="background:#24262f"><svg><use href="#pi-tiktok"/></svg></span><span class="tile" style="background:#26A5E4"><svg><use href="#pi-telegram"/></svg></span></div>
-    <div class="url">postfalcon.co</div>
   </div>
 </div>
 </body>

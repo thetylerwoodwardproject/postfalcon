@@ -987,10 +987,10 @@ describe('scheduler', () => {
     }
 
     it("moves to the account's next board that takes Pins and remembers both", async () => {
-      const { accountId, postId } = await pinterestPost('pin-heal@example.com', { board_id: 'sb-1', board_name: 'Postfalcon' });
+      const { accountId, postId } = await pinterestPost('pin-heal@example.com', { board_id: 'sb-1', board_name: 'Postcaster' });
       const { pinnedTo } = stubPinterest({
         boards: [
-          { id: 'sb-1', name: 'Postfalcon' },
+          { id: 'sb-1', name: 'Postcaster' },
           { id: 'sb-2', name: 'test' },
           { id: 'real-1', name: 'Recipes' },
         ],
@@ -1014,7 +1014,7 @@ describe('scheduler', () => {
       });
       const { pinnedTo } = stubPinterest({
         boards: [
-          { id: 'sb-1', name: 'Postfalcon' },
+          { id: 'sb-1', name: 'Postcaster' },
           { id: 'real-1', name: 'Recipes' },
         ],
         good: ['real-1'],
@@ -1026,27 +1026,27 @@ describe('scheduler', () => {
     });
 
     it('creates a new board when none of the existing ones take Pins', async () => {
-      const { accountId, postId } = await pinterestPost('pin-create@example.com', { board_id: 'sb-1', board_name: 'Postfalcon' });
+      const { accountId, postId } = await pinterestPost('pin-create@example.com', { board_id: 'sb-1', board_name: 'Postcaster' });
       const { pinnedTo, created } = stubPinterest({
-        boards: [{ id: 'sb-1', name: 'Postfalcon' }],
+        boards: [{ id: 'sb-1', name: 'Postcaster' }],
         good: ['new-1'],
-        createBoard: { id: 'new-1', name: 'Postfalcon Pins' },
+        createBoard: { id: 'new-1', name: 'Postcaster Pins' },
       });
 
       await processDuePosts();
 
-      // "Postfalcon" is taken by the refused sandbox board, so the new one gets another name.
-      expect(created().name).toBe('Postfalcon Pins');
+      // "Postcaster" is taken by the refused sandbox board, so the new one gets another name.
+      expect(created().name).toBe('Postcaster Pins');
       expect(pinnedTo).toEqual(['sb-1', 'new-1']);
       const { rows } = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
       expect(rows[0].status).toBe('posted');
       const { rows: acc } = await pool.query('SELECT metadata FROM social_accounts WHERE id = $1', [accountId]);
-      expect(acc[0].metadata).toMatchObject({ board_id: 'new-1', board_name: 'Postfalcon Pins' });
+      expect(acc[0].metadata).toMatchObject({ board_id: 'new-1', board_name: 'Postcaster Pins' });
     });
 
     it('fails the post with what to do when no board works and none can be created', async () => {
-      const { accountId, postId } = await pinterestPost('pin-nowhere@example.com', { board_id: 'sb-1', board_name: 'Postfalcon' });
-      stubPinterest({ boards: [{ id: 'sb-1', name: 'Postfalcon' }] });
+      const { accountId, postId } = await pinterestPost('pin-nowhere@example.com', { board_id: 'sb-1', board_name: 'Postcaster' });
+      stubPinterest({ boards: [{ id: 'sb-1', name: 'Postcaster' }] });
 
       await processDuePosts();
 
@@ -1055,7 +1055,7 @@ describe('scheduler', () => {
       expect(rows[0].error_message).toMatch(/choose it on the Accounts page/);
       expect(rows[0].error_message).toMatch(/non-sandbox pins on sandbox boards/);
       const { rows: acc } = await pool.query('SELECT metadata FROM social_accounts WHERE id = $1', [accountId]);
-      expect(acc[0].metadata).toEqual({ board_id: 'sb-1', board_name: 'Postfalcon' });
+      expect(acc[0].metadata).toEqual({ board_id: 'sb-1', board_name: 'Postcaster' });
     });
 
     it("doesn't try other boards when the failure isn't about the board", async () => {
