@@ -174,7 +174,10 @@ router.get('/admin/platforms', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-platforms', { email: req.user.email });
 });
 
-router.get('/admin/customers', requireAdmin, serveWebApp, (req, res) => {
+// Was /admin/customers before the app stopped selling access; old links still work.
+router.get('/admin/customers', requireAdmin, (req, res) => res.redirect(301, '/admin/team'));
+
+router.get('/admin/team', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-customers', { email: req.user.email });
 });
 

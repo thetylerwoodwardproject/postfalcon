@@ -32,6 +32,7 @@ describe('GET /api/app/bootstrap', () => {
     });
     expect(res.body.user.createdAt).toBeTruthy();
     expect(res.body.siteName).toBe('Postfalcon');
+    expect(res.body.domain).toBe(new URL(process.env.BASE_URL).host);
     expect(res.body.logoUrl).toBeNull();
     // The suite runs self-hosted (no Stripe key): no billing, so no plan banner either.
     expect(res.body.billingEnabled).toBe(false);
@@ -110,7 +111,7 @@ describe('serving the React front end', () => {
     const admin = await signupAndLogin('spa-admin@example.com');
     await pool.query("UPDATE users SET is_admin = true WHERE email = 'spa-admin@example.com'");
     const other = await signupAndLogin('spa-other@example.com');
-    for (const page of ['/admin/overview', '/admin/customers', '/admin/platforms', '/admin/settings', '/admin/activity']) {
+    for (const page of ['/admin/overview', '/admin/team', '/admin/platforms', '/admin/settings', '/admin/activity']) {
       const res = await admin.get(page);
       expect(res.status).toBe(200);
       expect(res.text).toContain('<div id="root">');

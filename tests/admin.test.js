@@ -177,7 +177,8 @@ describe('admin overview', () => {
   it('serves the overview and customers pages to admins only', async () => {
     const admin = await adminClient('admin-pages@example.com');
     expect((await admin.get('/admin/overview')).status).toBe(200);
-    expect((await admin.get('/admin/customers')).status).toBe(200);
+    expect((await admin.get('/admin/team')).status).toBe(200);
+    expect((await admin.get('/admin/customers')).headers.location).toBe('/admin/team');
     const other = await signupAndLogin('not-admin-pages@example.com');
     expect((await other.get('/admin/overview')).status).toBe(404);
     expect((await other.get('/api/admin/overview')).status).toBe(404);

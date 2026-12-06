@@ -228,8 +228,8 @@ export default function AdminSettingsPage() {
               <CardTitle>Elsewhere</CardTitle>
               <CardDescription>
                 Who can sign up, invite links and admin rights:{' '}
-                <AppLink href="/admin/customers" className={link}>
-                  Customers
+                <AppLink href="/admin/team" className={link}>
+                  Team
                 </AppLink>
                 . Which social platforms are offered, and how to set each one up:{' '}
                 <AppLink href="/admin/platforms" className={link}>

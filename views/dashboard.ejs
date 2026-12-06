@@ -34,7 +34,7 @@
     <% if (adminSetup && adminSetup.show) {
       // Admins only (lib/onboarding.js adminSetupStatus): what a fresh install still needs.
       const adminStepText = {
-        signups: ['Choose who can sign up', 'Anyone can sign up right now. That is fine on a private network; on a public address, pick invite-only or closed.', '/admin/customers', 'Sign-up settings'],
+        signups: ['Choose who can sign up', 'Anyone can sign up right now. That is fine on a private network; on a public address, pick invite-only or closed.', '/admin/team', 'Sign-up settings'],
         email: ['Turn on email', 'Needed for password resets and for alerts when something breaks. Add your SMTP details to .env, then send a test email from Admin.', '/admin/overview', 'Email settings'],
         platforms: ['Add more platforms', 'Mastodon, Bluesky and Telegram work already. The others need a free developer app; Admin → Platforms walks you through each.', '/admin/platforms', 'Set up platforms'],
         backup: ['Take your first backup', 'Backups run every night at 03:30. Take the first one now so you have one from day one.', '/admin/overview', 'Back up now'],

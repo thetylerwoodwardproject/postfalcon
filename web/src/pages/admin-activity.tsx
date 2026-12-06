@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
-import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
 import { AppShell } from '@/components/app-shell';
 import { Code, DataTable, EmptyRow, Field, FilterBar, td, tdNowrap } from '@/components/admin';
@@ -11,8 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 
-// The React version of views/admin-activity.ejs + public/admin-activity.js: server errors, the
-// billing table and the activity logs (routes/admin.js), each log paged and filtered on its own.
+// The React version of views/admin-activity.ejs + public/admin-activity.js: server errors and the
+// activity logs (routes/admin.js), each log paged and filtered on its own.
 
 const PAGE_SIZE = 25;
 
@@ -28,7 +27,6 @@ function formatCell(value: unknown) {
 }
 
 const time = (r: Row) => new Date(String(r.created_at)).toLocaleString();
-const dayOf = (v: unknown) => (v ? new Date(String(v)).toLocaleDateString() : '');
 
 // One paged, filtered log table. The query key carries the page and the applied filters, so a
 // slow response for an older page can never overwrite a newer one.
@@ -209,27 +207,6 @@ function ServerErrors() {
   );
 }
 
-function ReconcileButton() {
-  const qc = useQueryClient();
-  const run = useMutation({
-    mutationFn: () => api<{ checked: number; corrected: number; failed: number }>('/api/admin/billing/reconcile', { method: 'POST' }),
-    onSuccess: ({ checked, corrected, failed }) => {
-      const summary = `Checked ${checked} subscriber${checked === 1 ? '' : 's'} against Stripe: ${corrected} corrected${
-        failed ? `, ${failed} failed (see logs)` : ''
-      }.`;
-      if (failed) toast.warning(summary);
-      else toast.success(summary);
-      qc.invalidateQueries({ queryKey: ['admin', 'log', '/api/admin/billing'] });
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  });
-  return (
-    <Button type="button" variant="outline" onClick={() => run.mutate()} disabled={run.isPending}>
-      {run.isPending ? 'Checking…' : 'Run billing check now'}
-    </Button>
-  );
-}
-
 const DATES: FilterSpec[] = [
   { name: 'from', label: 'From', type: 'datetime-local' },
   { name: 'to', label: 'To', type: 'datetime-local' },
@@ -237,27 +214,8 @@ const DATES: FilterSpec[] = [
 
 export default function AdminActivityPage() {
   return (
-    <AppShell title="Admin — Activity & billing" wide>
+    <AppShell title="Admin — Activity" wide>
       <ServerErrors />
-      <LogSection
-        title="Billing"
-        description="Each account's plan as Postfalcon holds it. The billing check re-reads every subscriber from Stripe and corrects any that disagree (it also runs nightly). Accounts with no Stripe subscription, like a review login set to active by hand, are left alone."
-        apiPath="/api/admin/billing"
-        filters={[
-          { name: 'email', label: 'Email' },
-          { name: 'status', label: 'Status', options: ['trialing', 'active', 'past_due', 'canceled', 'incomplete'] },
-        ]}
-        extra={<ReconcileButton />}
-        minWidth="48rem"
-        columns={[
-          { label: 'Email', render: (r) => (r.is_admin ? `${r.email} (admin)` : String(r.email)) },
-          { label: 'Plan', key: 'plan', nowrap: true },
-          { label: 'Status', key: 'plan_status', nowrap: true },
-          { label: 'Renews / trial ends', render: (r) => dayOf(r.plan_renews_at), nowrap: true },
-          { label: 'Cancels', render: (r) => dayOf(r.plan_cancels_at), nowrap: true },
-          { label: 'Stripe customer', render: (r) => String(r.stripe_customer_id || '—'), nowrap: true },
-        ]}
-      />
       <LogSection
         title="Auth events"
         apiPath="/api/admin/auth-events"

@@ -22,6 +22,12 @@ it runs self-hosted by default — a test of a billing lockout sets `STRIPE_SECR
 register outbound webhooks that fire on publish/failure. AI agents can also create/manage posts via an MCP
 server.
 
+**Product direction (2026-12-06):** the user no longer sells access. Their instance runs as a single-user or team
+app that an admin controls, so the React admin pages leave out everything about selling: Admin -> Team (not
+Customers) has no plans, Stripe links or free-access grants, Overview has no revenue tiles, and Activity has no
+Billing table. The billing code (Stripe, plans, trials, pricing page) is still in the server, idle in self-hosted
+mode; removing it is a separate decision, not something to do in passing.
+
 ## Dev environment
 
 - Development happens on an Ubuntu VM, SMB-mounted to this Windows workspace. Treat this as one project, not two
@@ -339,7 +345,8 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   test-mode/sandbox settings left on, missing config — scheduler heartbeat via `lib/schedulerHeartbeat.js` plus
   overdue posts, publishing failures and reconnects, business numbers incl. an MRR estimate from
   `users.plan_interval` (migration 025), storage use; all from `lib/adminStatus.js`, never returning secret values),
-  `/admin/customers` (lookup + give/remove free access for logins without a Stripe subscription, and make/remove
+  `/admin/team` (was `/admin/customers`, which now 301s there; lookup + give/remove free access for logins without a
+  Stripe subscription (EJS page only), and make/remove
   admins — an admin can't remove their own rights, so one always remains; the very first account on a fresh install
   is made admin on `pro`/`active` by a trigger, migration 028, which tests/setup.js disables for the suite; plus
   the Sign-ups section: open / invite-only / closed and one-time 14-day invite links, `lib/signups.js` +
