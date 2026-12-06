@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { PLATFORM_META } from '@/lib/platforms';
 import { cn } from '@/lib/utils';
 import { AppShell } from '@/components/app-shell';
-import { PlatformGlyph } from '@/components/account-avatar';
+import { PlatformBadge } from '@/components/account-avatar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -96,18 +96,6 @@ function niceCeil(n: number) {
   const exp = 10 ** Math.floor(Math.log10(n));
   const f = n / exp;
   return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * exp;
-}
-
-function PlatformBadge({ platform }: { platform: string }) {
-  return (
-    <span
-      className="flex size-6 shrink-0 items-center justify-center rounded-md text-white"
-      style={{ background: PLATFORM_META[platform]?.color ?? '#666' }}
-      title={platformName(platform)}
-    >
-      <PlatformGlyph platform={platform} className="size-3.5" />
-    </span>
-  );
 }
 
 function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {

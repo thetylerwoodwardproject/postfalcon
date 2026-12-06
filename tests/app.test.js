@@ -106,6 +106,19 @@ describe('serving the React front end', () => {
     }
   });
 
+  it('serves the admin pages to an admin only', async () => {
+    const admin = await signupAndLogin('spa-admin@example.com');
+    await pool.query("UPDATE users SET is_admin = true WHERE email = 'spa-admin@example.com'");
+    const other = await signupAndLogin('spa-other@example.com');
+    for (const page of ['/admin/overview', '/admin/customers', '/admin/platforms', '/admin/settings', '/admin/activity']) {
+      const res = await admin.get(page);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('<div id="root">');
+      expect((await other.get(page)).status).toBe(404);
+      expect((await request(app).get(page)).status).toBe(404);
+    }
+  });
+
   it('still sends a logged-out visitor to /login', async () => {
     const res = await request(app).get('/settings');
     expect(res.status).toBe(302);

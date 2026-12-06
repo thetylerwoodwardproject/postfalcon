@@ -1092,6 +1092,20 @@ describe('admin failed posts across customers', () => {
     expect((await admin.post('/api/admin/failed-posts/retry').send({ ids: [] })).status).toBe(400);
   });
 
+  it('takes the ids as GET /failed-posts returns them (bigints come back as strings)', async () => {
+    const email = 'admin-failed-strings@example.com';
+    const admin = await signupAndLogin(email);
+    await makeAdmin(email);
+    const a = await customerWith('mastodon', 'fail-strings@example.com');
+    const id = await failedPost(a.userId, a.accountId, '5 minutes');
+    const { body: listed } = await admin.get('/api/admin/failed-posts');
+    const ids = listed.map((p) => p.id).filter((listedId) => Number(listedId) === id);
+    expect(ids).toEqual([String(id)]);
+    const retry = await admin.post('/api/admin/failed-posts/retry').send({ ids });
+    expect(retry.status).toBe(200);
+    expect(retry.body.retried.map(Number)).toEqual([id]);
+  });
+
   it('is admin-only', async () => {
     const other = await signupAndLogin('not-admin-failed@example.com');
     expect((await other.get('/api/admin/failed-posts')).status).toBe(404);

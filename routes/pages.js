@@ -162,23 +162,23 @@ router.get('/settings', requirePageAuth, serveWebApp, (req, res) => {
 
 router.get('/admin', requireAdmin, (req, res) => res.redirect('/admin/overview'));
 
-router.get('/admin/overview', requireAdmin, (req, res) => {
+router.get('/admin/overview', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-overview', { email: req.user.email });
 });
 
-router.get('/admin/settings', requireAdmin, (req, res) => {
+router.get('/admin/settings', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-settings', { email: req.user.email });
 });
 
-router.get('/admin/platforms', requireAdmin, (req, res) => {
+router.get('/admin/platforms', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-platforms', { email: req.user.email });
 });
 
-router.get('/admin/customers', requireAdmin, (req, res) => {
+router.get('/admin/customers', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-customers', { email: req.user.email });
 });
 
-router.get('/admin/activity', requireAdmin, (req, res) => {
+router.get('/admin/activity', requireAdmin, serveWebApp, (req, res) => {
   res.render('admin-activity', { email: req.user.email });
 });
 

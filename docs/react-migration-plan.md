@@ -1,6 +1,6 @@
 # Plan: rebuild the Postfalcon front end in React with shadcn/ui
 
-Status: in progress. Phase 1 (foundations + Settings) and phase 2 (Accounts, Analytics) are done. Open decisions were settled with the
+Status: in progress. Phase 1 (foundations + Settings) and phase 2 (Accounts, Analytics) and phase 3 (the admin pages) are done. Open decisions were settled with the
 recommended options: TypeScript, login/signup stay EJS for now, no prebuilt release files yet.
 
 ## What changes and what doesn't

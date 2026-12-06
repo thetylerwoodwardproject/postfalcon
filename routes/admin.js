@@ -68,7 +68,8 @@ const failedPostsQuerySchema = z.object({
   hours: z.enum(Object.keys(FAILED_POST_WINDOWS)).default('24'),
   platform: z.string().max(40).optional(),
 });
-const retrySchema = z.object({ ids: z.array(z.number().int().positive()).min(1).max(500) });
+// Post ids are bigints, which pg returns as strings, so the list the page got back may hold strings.
+const retrySchema = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(500) });
 
 // POST /signups: who may create an account. POST /invites: a one-time signup link.
 const signupModeSchema = z.object({ mode: z.enum(SIGNUP_MODES) });
