@@ -11,7 +11,7 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* shadcn/ui's default theme (neutral), as shipped. Two additions of ours: success/warning for
-   status, and --chart-1, Postfalcon's blue, for the Analytics chart (checked for contrast against
+   status, and --chart-1, Postcaster's blue, for the Analytics chart (checked for contrast against
    both surfaces). */
 :root {
   --radius: 0.625rem;

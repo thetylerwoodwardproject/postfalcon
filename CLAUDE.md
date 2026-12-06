@@ -1,4 +1,4 @@
-# Postfalcon
+# Postcaster
 
 Social media post scheduler. Node.js/Express backend, Postgres. The logged-in app is a React single-page app in
 `web/` (see "React front end" below); the public and auth pages (landing, blog, API docs, legal, login,
@@ -9,7 +9,7 @@ not offered anywhere yet: X under the id `x` (`lib/platforms/x.js` + `routes/x.j
 up to 4 images; unlisted until there's an X app on a paid API plan, since X charges for posting). The old `twitter`
 id is a separate never-offered placeholder the test suite uses as its generic stub — don't repurpose it. Hidden stubs,
 no adapter yet: Reddit, Google Business Profile — see `lib/platforms.js`). Deliberately out of scope: messaging apps
-(WhatsApp, WeChat, Messenger) — Postfalcon schedules social *posts*, not chat messages, and none of them have a
+(WhatsApp, WeChat, Messenger) — Postcaster schedules social *posts*, not chat messages, and none of them have a
 public feed to publish to. Users compose posts as drafts or schedule them, and a per-minute cron job publishes due
 posts.
 A post can target several channels at once (cross-posting) and can recur (daily/weekly/monthly). Users can
@@ -62,7 +62,7 @@ migration 028's first-user trigger still sets `plan='pro'` harmlessly.
 - `.env` values (DB creds, session secret, OAuth app IDs/secrets) are entered by the user directly. Don't invent
   or insert real secrets — use placeholders in `.env.example` and let the user fill in `.env`/`.env.test`.
 - Traffic/SEO analytics (referrers, top pages, trends) runs as a separate self-hosted Umami instance, not part
-  of this app's own DB — Postfalcon only proxies its script/data same-origin via `/stats/*` (`routes/analytics.js`)
+  of this app's own DB — Postcaster only proxies its script/data same-origin via `/stats/*` (`routes/analytics.js`)
   when `UMAMI_HOST`/`UMAMI_WEBSITE_ID` are set. Setup/deploy steps for Umami itself: `docs/analytics-setup.md`.
 
 ## Architecture
@@ -120,7 +120,7 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      also export `fetchMetrics(post) -> {views, likes, comments, shares}` (any field
                      null if that platform doesn't report it) — optional, only mastodon/bluesky/
                      facebook/instagram/youtube have one; telegram/tiktok/pinterest/linkedin
-                     don't (no metrics API available via the scopes Postfalcon already requests),
+                     don't (no metrics API available via the scopes Postcaster already requests),
                      and threads' is parked as fetchInsights() because Meta refused
                      threads_manage_insights (Nov 2026) — rename it back once approved.
                      Pinterest and LinkedIn both use access levels open to any registered app (not
@@ -167,8 +167,8 @@ lib/onboarding.js    The dashboard's two checklists, no wizard: "Get started" (e
                      dashboard re-checks after each save (refreshDashboard() in web/src/lib/posts.ts).
 lib/instanceSettings.js  instance_settings (migration 029) read per page request in app.js into res.locals:
                      siteName (header/titles — views use <%= siteName %>, the React app the bootstrap's, never a literal
-                     "Postfalcon" in chrome), logoUrl (an uploaded logo: PNG/JPEG/WebP only, never SVG,
-                     redrawn by sharp to a 256px PNG and kept with the media; replaces the "P" mark and
+                     "Postcaster" in chrome), logoUrl (an uploaded logo: PNG/JPEG/WebP only, never SVG,
+                     redrawn by sharp to a 256px PNG and kept with the media; replaces the radio tower mark and
                      the favicon — views use <%= logoUrl || '/favicon.svg' %>) and publicSite (landing + blog; off = / redirects to /login;
                      default off). Set from Admin -> Settings
                      (/api/admin/settings). Not cached, on purpose. signup_mode lives there too.
@@ -208,7 +208,7 @@ content/blog/*.md    The blog — one Markdown file per post (frontmatter: title
 routes/analytics.js  Reverse-proxies /stats/* to a self-hosted Umami instance (see docs/analytics-setup.md)
                      so the tracking script/data stay same-origin — mounted with express.raw() BEFORE
                      express.json(), since it forwards the raw bytes. 404s if UMAMI_HOST is unset.
-                     Unrelated to routes/postAnalytics.js below — this one is Postfalcon's own traffic/SEO
+                     Unrelated to routes/postAnalytics.js below — this one is Postcaster's own traffic/SEO
                      analytics for the site owner, not user-facing post performance.
 routes/postAnalytics.js  /api/v1/analytics/summary — aggregates the metric_* columns scheduler.js keeps
                      refreshed into per-day series for ?days=7|30|90 (bucketed in ?tz=, the viewer's IANA timezone), period totals, a per-platform breakdown, the period's posts, and all-time totals + a top post (null = no post in scope reports that metric). Backs the
@@ -231,7 +231,7 @@ web/                 The React app for every logged-in page — see "React front
 lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
                      (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
                      remove_post_media/get_analytics_summary) are defined, each a thin call against
-                     Postfalcon's own REST API. Media items take a `url` (sent on as media_urls: the
+                     Postcaster's own REST API. Media items take a `url` (sent on as media_urls: the
                      server downloads it via lib/remoteMedia.js, which refuses private/loopback
                      addresses unless MEDIA_URL_ALLOW_PRIVATE=true), base64 `data`, or — only with
                      localFiles, i.e. mcp/server.js on the user's machine — a `file_path`; never
@@ -422,9 +422,9 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   `?v=<%= assetVersion %>` (`app.locals.assetVersion`, new on each process start) — static files are cached 7
   days in production, so a link without it keeps serving returning visitors the pre-deploy file.
 - They share one header via `<%- include('partials/site-header') %>` — an always-dark bar (its own
-  `--site-header-*` tokens) with the "P" mark, the site name, and Blog / API / Log in / Sign up links.
+  `--site-header-*` tokens) with the radio tower mark, the site name, and Blog / API / Log in / Sign up links.
   It reads an optional `loggedIn` local (guarded with `typeof`) to swap the auth links for "Open app".
-  `favicon.svg` is the same "P" mark.
+  `favicon.svg` is the same radio tower mark.
 - Those same pages also carry `class="dark-canvas"` (on the `.landing` wrapper, or `<body>` for the auth
   pages) — a committed-dark background with a fixed 64px calendar-grid `::before` (masked radial fade), the
   landing-page look. `.dark-canvas` also holds the dark overrides for `.api-docs` code/tables and floats the
@@ -453,7 +453,7 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 
 - **New API route?** New/extended zod schema, `validate()` + `asyncHandler()`, scoped to `req.user.id`, mounted
   in `app.js` behind `requireAuth`, and a test in the matching `tests/*.test.js` file. If it's meant for external
-  scripts/agents (not just the Postfalcon frontend), mount it under `/api/v1`, add `apiLimiter`, and document it in
+  scripts/agents (not just the Postcaster frontend), mount it under `/api/v1`, add `apiLimiter`, and document it in
   `views/api-docs.ejs`.
 - **New page?** A logged-in page is a React page (see "React front end": `web/src/pages/<name>.tsx`, SPA_PATHS, a
   `<Route>`, a nav entry, and `requirePageAuth, serveWebApp` in `routes/pages.js`). A public/marketing/auth page is

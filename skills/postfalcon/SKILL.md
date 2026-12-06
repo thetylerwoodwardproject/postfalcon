@@ -1,18 +1,18 @@
 ---
 name: postfalcon
-description: Schedule and publish social media posts with Postfalcon - text, images and video to LinkedIn, YouTube, TikTok, Instagram, Threads, Pinterest, Facebook Pages, Telegram, Mastodon and Bluesky, one account or several at once. Use when the user wants to post, schedule, cross-post, queue, reschedule or cancel social media posts, list their connected social accounts, or check how their posts performed.
+description: Schedule and publish social media posts with Postcaster - text, images and video to LinkedIn, YouTube, TikTok, Instagram, Threads, Pinterest, Facebook Pages, Telegram, Mastodon and Bluesky, one account or several at once. Use when the user wants to post, schedule, cross-post, queue, reschedule or cancel social media posts, list their connected social accounts, or check how their posts performed.
 homepage: https://postfalcon.co
 metadata: {"openclaw":{"emoji":"🦅","homepage":"https://postfalcon.co","primaryEnv":"POSTFALCON_API_TOKEN","requires":{"env":["POSTFALCON_API_TOKEN"],"bins":["curl"]}}}
 ---
 
-# Postfalcon
+# Postcaster
 
-Postfalcon (https://postfalcon.co, open source, self-hostable) publishes posts to the user's
+Postcaster (https://postfalcon.co, open source, self-hostable) publishes posts to the user's
 connected social accounts on a schedule. This skill drives its REST API with `curl`.
 
 ## Setup
 
-- `POSTFALCON_API_TOKEN` (required): the user creates it in Postfalcon under
+- `POSTFALCON_API_TOKEN` (required): the user creates it in Postcaster under
   **Settings -> API access for agents**. It starts with `pf_`. Never print it or put it in a post.
 - `POSTFALCON_BASE_URL` (optional): defaults to `https://postfalcon.co`. Self-hosted users set it
   to their own instance's address.
@@ -24,7 +24,7 @@ BASE="${POSTFALCON_BASE_URL:-https://postfalcon.co}"
 AUTH="Authorization: Bearer $POSTFALCON_API_TOKEN"
 ```
 
-Accounts themselves are connected in the Postfalcon web app (Accounts page), not through the API.
+Accounts themselves are connected in the Postcaster web app (Accounts page), not through the API.
 If the platform the user wants isn't in the account list, tell them to connect it there.
 
 ## Rules
@@ -82,7 +82,7 @@ curl -s -X POST "$BASE/api/v1/posts" -H "$AUTH" \
 `alt_texts` is a JSON array matching the files in order (optional, but good practice).
 
 Media that's already online can be passed by URL instead, in a JSON body or as `-F media_urls=...`;
-Postfalcon downloads it (public addresses only). `alt_texts` then covers uploaded files first, then URLs:
+Postcaster downloads it (public addresses only). `alt_texts` then covers uploaded files first, then URLs:
 
 ```bash
 curl -s -X POST "$BASE/api/v1/posts" -H "$AUTH" -H "Content-Type: application/json" \

@@ -8,10 +8,10 @@ tags: ["Guides", "Open Source"]
 heroGradient: ["#1e293b", "#475569"]
 ---
 
-Postfalcon is open source, and the version on postfalcon.co is the same code you can run
+Postcaster is open source, and the version on postfalcon.co is the same code you can run
 yourself. This guide goes from an empty server to your first scheduled post. If you're wondering
 *why* you'd want to, that's covered in
-[why we built Postfalcon to be self-hostable](/blog/why-self-host-your-social-media-scheduler).
+[why we built Postcaster to be self-hostable](/blog/why-self-host-your-social-media-scheduler).
 
 ## What you need
 
@@ -88,5 +88,5 @@ The admin page shows the version you're running and tells you when there's a new
 
 That's what [postfalcon.co](/) is for: the same app, run for you. Mastodon, Bluesky and Telegram
 are free there too. Either way, the code is on
-[GitHub](https://github.com/postfalcon/postfalcon), and if Postfalcon is useful to you, a star
+[GitHub](https://github.com/postfalcon/postfalcon), and if Postcaster is useful to you, a star
 there helps other people find it.

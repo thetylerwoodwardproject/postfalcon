@@ -284,7 +284,7 @@ describe('mcp server', () => {
         arguments: { social_account_id: 999999999, content: 'should fail' },
       });
       expect(result.isError).toBe(true);
-      expect(result.content[0].text).toMatch(/Postfalcon API error \(400\)/);
+      expect(result.content[0].text).toMatch(/Postcaster API error \(400\)/);
     } finally {
       await client.close();
     }

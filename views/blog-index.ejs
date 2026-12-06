@@ -6,12 +6,12 @@
 <script src="/theme-init.js?v=<%= assetVersion %>"></script>
 <meta name="color-scheme" content="light dark">
 <title>Blog - <%= siteName %></title>
-<meta name="description" content="Guides for getting the most out of Postfalcon &mdash; connecting accounts, scheduling and cross-posting, and why teams self-host their social scheduler.">
+<meta name="description" content="Guides for getting the most out of Postcaster &mdash; connecting accounts, scheduling and cross-posting, and why teams self-host their social scheduler.">
 <link rel="canonical" href="<%= process.env.BASE_URL %>/blog<%= (page > 1 || activeCategory) ? `?${[page > 1 ? `page=${page}` : '', activeCategory ? `category=${encodeURIComponent(activeCategory)}` : ''].filter(Boolean).join('&')}` : '' %>">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Postfalcon">
-<meta property="og:title" content="Postfalcon Blog">
-<meta property="og:description" content="Guides for getting the most out of Postfalcon &mdash; connecting accounts, scheduling and cross-posting, and why teams self-host their social scheduler.">
+<meta property="og:site_name" content="Postcaster">
+<meta property="og:title" content="Postcaster Blog">
+<meta property="og:description" content="Guides for getting the most out of Postcaster &mdash; connecting accounts, scheduling and cross-posting, and why teams self-host their social scheduler.">
 <meta property="og:url" content="<%= process.env.BASE_URL %>/blog">
 <meta property="og:image" content="<%= process.env.BASE_URL %>/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -24,8 +24,8 @@
 
   <main class="blog-main blog-index-main">
     <header class="blog-hero">
-      <h1>Postfalcon <span class="underline-mark">blog.<svg class="underline-mark-line" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true"><path d="M5 14C70 5 150 5 210 10s70 6 105 1" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/></svg></span></h1>
-      <p class="landing-subhead">Guides for getting the most out of Postfalcon, and why teams choose to self-host their scheduler.</p>
+      <h1>Postcaster <span class="underline-mark">blog.<svg class="underline-mark-line" viewBox="0 0 320 22" preserveAspectRatio="none" aria-hidden="true"><path d="M5 14C70 5 150 5 210 10s70 6 105 1" stroke="currentColor" stroke-width="9" stroke-linecap="round" fill="none"/></svg></span></h1>
+      <p class="landing-subhead">Guides for getting the most out of Postcaster, and why teams choose to self-host their scheduler.</p>
     </header>
 
     <div class="blog-filter">
@@ -93,7 +93,7 @@
   </main>
 
   <footer class="landing-footer">
-    <span>&copy; <%= new Date().getFullYear() %> Postfalcon<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
+    <span>&copy; <%= new Date().getFullYear() %> Postcaster<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
     <a href="/api-docs">API docs</a>
     <a href="/privacy">Privacy</a>
     <a href="/terms">Terms</a>

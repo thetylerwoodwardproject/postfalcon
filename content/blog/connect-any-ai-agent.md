@@ -1,7 +1,7 @@
 ---
-title: "Connect Any AI Agent to Postfalcon"
+title: "Connect Any AI Agent to Postcaster"
 slug: connect-any-ai-agent
-description: "Postfalcon's MCP server now works two ways: a local command for Claude Desktop and Cursor, or a remote URL for Claude Code, Cursor and other MCP clients that take a bearer token. Same tools, same token, either way."
+description: "Postcaster's MCP server now works two ways: a local command for Claude Desktop and Cursor, or a remote URL for Claude Code, Cursor and other MCP clients that take a bearer token. Same tools, same token, either way."
 date: 2026-09-15
 updated: 2026-11-16
 author: nathan
@@ -11,14 +11,14 @@ heroImage: /images/blog/connect-any-ai-agent-hero-bg.svg
 heroGradient: ["#6d28d9", "#818cf8"]
 ---
 
-Postfalcon has had an [MCP server](/api-docs) for a while, but it only worked one way: your
+Postcaster has had an [MCP server](/api-docs) for a while, but it only worked one way: your
 agent's client had to be able to spawn a local process and pass it environment variables. That
 covers Claude Desktop and Cursor's `command`-style config, but not agents that connect over a
-URL instead. Postfalcon's MCP server now works both ways.
+URL instead. Postcaster's MCP server now works both ways.
 
 > **Update, 27 Nov 2026:** Claude.ai custom connectors now work too. They sign in with OAuth
 > instead of a bearer token: add `https://postfalcon.co/mcp` (or your own server's `/mcp`) as a
-> custom connector, log in to Postfalcon and approve. Claude Code, Cursor and other clients that
+> custom connector, log in to Postcaster and approve. Claude Code, Cursor and other clients that
 > let you set a header still connect with a token, as below.
 
 ## Two ways in, same tools
@@ -58,4 +58,4 @@ the agents that need it.
 
 The [REST API](/api-docs) underneath both of them is the actual source of truth — a Custom GPT
 Action, a shell script, or any other tool that can make an HTTPS request with a bearer token
-can talk to Postfalcon directly without going through MCP at either endpoint.
+can talk to Postcaster directly without going through MCP at either endpoint.

@@ -1,4 +1,4 @@
-# Plan: rebuild the Postfalcon front end in React with shadcn/ui
+# Plan: rebuild the Postcaster front end in React with shadcn/ui
 
 Status: done. All six phases are in (Settings, Accounts, Analytics, the admin pages, the dashboard and composer, the cutover that removed the old pages, and the media editor extras). The OAuth consent screen stayed server-rendered, like login. Open decisions were settled with the
 recommended options: TypeScript, login/signup stay EJS for now, no prebuilt release files yet.

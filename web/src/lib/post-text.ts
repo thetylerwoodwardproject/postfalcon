@@ -1,7 +1,7 @@
 // How each platform shows and counts a post's text, for the composer's preview and its
 // character counter: which links, #tags and @mentions turn into links, how a long URL is
 // displayed, how much a URL counts toward the limit, and whether the first link unfurls into
-// a card. Mirrors what Postfalcon's adapters actually send (lib/platforms/*.js): Bluesky gets
+// a card. Mirrors what Postcaster's adapters actually send (lib/platforms/*.js): Bluesky gets
 // link and tag facets and a link card the adapter builds itself, LinkedIn and Instagram get
 // plain text.
 

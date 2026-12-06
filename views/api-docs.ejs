@@ -6,10 +6,10 @@
 <script src="/theme-init.js?v=<%= assetVersion %>"></script>
 <meta name="color-scheme" content="light dark">
 <title>API docs - <%= siteName %></title>
-<meta name="description" content="Postfalcon's REST API for managing scheduled posts and connected accounts.">
+<meta name="description" content="Postcaster's REST API for managing scheduled posts and connected accounts.">
 <%- include('partials/social-meta', { seo: {
   title: `API docs - ${siteName}`,
-  description: "Postfalcon's REST API for managing scheduled posts and connected accounts.",
+  description: "Postcaster's REST API for managing scheduled posts and connected accounts.",
   path: '/api-docs',
 } }) %>
 <link rel="icon" href="<%= logoUrl || '/favicon.svg' %>">
@@ -21,7 +21,7 @@
 
   <main class="api-docs">
     <section class="api-docs-hero">
-      <h1>Postfalcon API</h1>
+      <h1>Postcaster API</h1>
       <p class="landing-subhead">
         A small REST API for managing connected accounts and scheduled posts &mdash; the same API
         the built-in MCP server uses, available for your own scripts and agents.
@@ -87,7 +87,7 @@
       <p>
         A post holds up to 10 images or videos (200&nbsp;MB each). Upload them as multipart
         <code>media</code> fields, or list public <code>http(s)</code> URLs in <code>media_urls</code> (a
-        JSON array, a repeated form field, or one URL) and Postfalcon downloads them &mdash; handy from a
+        JSON array, a repeated form field, or one URL) and Postcaster downloads them &mdash; handy from a
         JSON body. URLs on private or local network addresses are refused. <code>alt_texts</code> is a
         JSON array of strings matching the uploaded files first, then the URLs, in order.
       </p>
@@ -99,7 +99,7 @@
         once it's <code>posting</code> or <code>posted</code> those answer <code>409 post_not_editable</code>.
         In a cross-post each channel's post has its own copy, so these change one channel at a time.
       </p>
-      <pre><code>curl https://your-postfalcon-host/api/v1/posts/42/media \
+      <pre><code>curl https://your-postcaster-host/api/v1/posts/42/media \
   -H "Authorization: Bearer pf_your_token" \
   -H "Content-Type: application/json" \
   -d '{"media_urls": ["https://example.com/photo.jpg"], "alt_texts": ["A sunset over the harbour"]}'</code></pre>
@@ -109,7 +109,7 @@
       <h2>Cross-posting</h2>
       <p>
         Pass <code>social_account_ids</code> (a JSON array, or a repeated form field) instead of
-        <code>social_account_id</code> to publish the same content to several channels at once. Postfalcon
+        <code>social_account_id</code> to publish the same content to several channels at once. Postcaster
         creates one post per channel, all sharing a <code>crosspost_group_id</code>, and the response is
         <code>{ "crosspost_group_id": "&hellip;", "posts": [&hellip;] }</code>. A single-channel request is
         unchanged &mdash; it still returns the bare post object.
@@ -121,7 +121,7 @@
       <p>
         Add <code>repeat_interval</code> (<code>daily</code>, <code>weekly</code>, or <code>monthly</code>)
         to a scheduled post to make it recurring. Optionally set <code>repeat_until</code> (ISO 8601) to
-        stop after a date; otherwise it runs for up to a year. When an occurrence publishes, Postfalcon queues
+        stop after a date; otherwise it runs for up to a year. When an occurrence publishes, Postcaster queues
         the next one automatically with its own copy of any attached media.
       </p>
     </section>
@@ -159,7 +159,7 @@
     <section class="api-docs-section">
       <h2>Analytics</h2>
       <p>
-        A few times a day, Postfalcon pulls fresh view/like/comment/share counts for your recently-posted
+        A few times a day, Postcaster pulls fresh view/like/comment/share counts for your recently-posted
         content straight from each platform's API and stores the latest snapshot on the post. Coverage
         varies by platform: Bluesky, Facebook, Instagram, Mastodon, and YouTube report likes and
         comments (YouTube also reports views); Telegram and TikTok don't expose post metrics
@@ -181,7 +181,7 @@
     <section class="api-docs-section">
       <h2>Webhooks</h2>
       <p>
-        Register an HTTPS endpoint and Postfalcon will <code>POST</code> it a JSON body whenever one of your
+        Register an HTTPS endpoint and Postcaster will <code>POST</code> it a JSON body whenever one of your
         posts is published or fails:
       </p>
       <pre><code>{
@@ -197,7 +197,7 @@
       <p>
         Events are <code>post.published</code> and <code>post.failed</code> (a failure payload carries
         <code>error</code> instead of the platform id). Every request is signed so you can verify it came
-        from Postfalcon:
+        from Postcaster:
       </p>
       <pre><code>X-Postfalcon-Event: post.published
 X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
@@ -210,7 +210,7 @@ X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
 
     <section class="api-docs-section">
       <h2>Example</h2>
-      <pre><code>curl https://your-postfalcon-host/api/v1/posts \
+      <pre><code>curl https://your-postcaster-host/api/v1/posts \
   -H "Authorization: Bearer pf_&lt;your token&gt;" \
   -H "Content-Type: application/json" \
   -d '{"social_account_id": 1, "content": "Hello from the API", "scheduled_for": "2026-08-01T12:00:00Z"}'</code></pre>
@@ -225,7 +225,7 @@ X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
     <section class="api-docs-section">
       <h2>Any AI agent</h2>
       <p>
-        Postfalcon ships an <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener">MCP</a>
+        Postcaster ships an <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener">MCP</a>
         server built on this same API, in two forms depending on how your agent connects &mdash;
         both expose the same 8 tools (<code>list_accounts</code>, <code>list_posts</code>,
         <code>create_post</code>, <code>update_post</code>, <code>delete_post</code>,
@@ -240,19 +240,19 @@ X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
       <ul>
         <li>
           <strong>A local command</strong> (Claude Desktop, Cursor's <code>command</code>-style config, or
-          any client that spawns a process): from a clone of the Postfalcon repo, run
+          any client that spawns a process): from a clone of the Postcaster repo, run
           <code>node mcp/server.js</code> with <code>POSTFALCON_BASE_URL</code> and
           <code>POSTFALCON_API_TOKEN</code> set to your host and token.
         </li>
         <li>
           <strong>A URL</strong> (Claude Code, Cursor's <code>url</code>-style config, or any other
           <a href="https://modelcontextprotocol.io/specification/2025-03-26/basic/transports" target="_blank" rel="noopener">Streamable HTTP</a>
-          client that lets you set a header): point it at <code>https://your-postfalcon-host/mcp</code>
+          client that lets you set a header): point it at <code>https://your-postcaster-host/mcp</code>
           with your token as a standard bearer header &mdash; no local process to run.
         </li>
         <li>
           <strong>A connector that signs in with OAuth</strong> (Claude.ai custom connectors): add
-          <code>https://your-postfalcon-host/mcp</code> as the connector URL, log in to Postfalcon and
+          <code>https://your-postcaster-host/mcp</code> as the connector URL, log in to Postcaster and
           approve. No token to copy &mdash; the connector finds the sign-in itself (OAuth 2.1 with PKCE
           and dynamic client registration, advertised at
           <code>/.well-known/oauth-protected-resource/mcp</code>). Connected apps are listed, and can be
@@ -268,7 +268,7 @@ X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
   </main>
 
   <footer class="landing-footer">
-    <span>&copy; <%= new Date().getFullYear() %> Postfalcon<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
+    <span>&copy; <%= new Date().getFullYear() %> Postcaster<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
     <% if (blogEnabled) { %><a href="/blog">Blog</a><% } %>
     <a href="/privacy">Privacy</a>
     <a href="/terms">Terms</a>

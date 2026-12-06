@@ -1,10 +1,10 @@
 <%
   // Canonical link + Open Graph/Twitter card tags for a public page, so a shared link shows a
   // preview card. Pass { seo: { title, description, path, type?, image? } }; `path` is the
-  // canonical path (no query string). The default share image is Postfalcon's own artwork, so
+  // canonical path (no query string). The default share image is Postcaster's own artwork, so
   // an instance renamed in Admin -> Settings gets no image rather than someone else's brand.
   const seoUrl = `${process.env.BASE_URL}${seo.path}`;
-  const seoImage = seo.image || (siteName === 'Postfalcon' ? '/og-image.png' : null);
+  const seoImage = seo.image || (siteName === 'Postcaster' ? '/og-image.png' : null);
 %>
 <link rel="canonical" href="<%= seoUrl %>">
 <meta property="og:type" content="<%= seo.type || 'website' %>">

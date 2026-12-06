@@ -133,7 +133,7 @@ export async function processDuePosts() {
     if (isPlatformPaused(post.platform)) {
       await failWithoutSending(
         post,
-        `Not published: ${PLATFORMS[post.platform]?.label ?? post.platform} is temporarily unavailable on Postfalcon. Retry this post once it's back.`
+        `Not published: ${PLATFORMS[post.platform]?.label ?? post.platform} is temporarily unavailable on Postcaster. Retry this post once it's back.`
       );
       continue;
     }

@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="/theme-init.js?v=<%= assetVersion %>"></script>
 <meta name="color-scheme" content="light dark">
-<title><%= post.title %> - Postfalcon Blog</title>
+<title><%= post.title %> - Postcaster Blog</title>
 <meta name="description" content="<%= post.description %>">
 <link rel="canonical" href="<%= process.env.BASE_URL %>/blog/<%= post.slug %>">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="Postfalcon">
+<meta property="og:site_name" content="Postcaster">
 <meta property="og:title" content="<%= post.title %>">
 <meta property="og:description" content="<%= post.description %>">
 <meta property="og:url" content="<%= process.env.BASE_URL %>/blog/<%= post.slug %>">
@@ -32,7 +32,7 @@
   url: `${process.env.BASE_URL}/blog/${post.slug}`,
   image: `${process.env.BASE_URL}${post.shareImage}`,
   author: { "@type": "Person", name: post.author.name },
-  publisher: { "@type": "Organization", name: "Postfalcon" },
+  publisher: { "@type": "Organization", name: "Postcaster" },
   mainEntityOfPage: { "@type": "WebPage", "@id": `${process.env.BASE_URL}/blog/${post.slug}` },
 }).replace(/</g, '\\u003c') %>
 </script>
@@ -81,14 +81,14 @@
     </div>
 
     <div class="blog-cta">
-      <h3>Ready to try Postfalcon?</h3>
+      <h3>Ready to try Postcaster?</h3>
       <p>It&rsquo;s open source, and it runs on your own server.</p>
       <a href="/signup" class="btn-link">Get started</a>
     </div>
   </main>
 
   <footer class="landing-footer">
-    <span>&copy; <%= new Date().getFullYear() %> Postfalcon<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
+    <span>&copy; <%= new Date().getFullYear() %> Postcaster<% if (operatorName) { %> &middot; operated by <%= operatorName %><% if (operatorAbn) { %> (ABN <%= operatorAbn %>)<% } %><% } %></span>
     <a href="/blog">Blog</a>
     <a href="/api-docs">API docs</a>
     <a href="/privacy">Privacy</a>

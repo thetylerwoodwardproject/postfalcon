@@ -46,7 +46,7 @@ Platforms renew most access tokens in the background, but that renewal can still
   fail if that refresh itself lapses.
 - **YouTube and TikTok** refresh their short-lived tokens automatically in the background on
   every publish attempt — you'll only see a failure here if the refresh token itself was
-  revoked (e.g. you removed Postfalcon's access from your Google or TikTok account settings
+  revoked (e.g. you removed Postcaster's access from your Google or TikTok account settings
   directly), in which case reconnecting is the fix.
 
 Either way, the fix for an expired token is always the same: go to **Accounts** and reconnect
@@ -56,7 +56,7 @@ reconnected, [retry the failed post](#retrying-a-failed-post) and it'll go out f
 ## The platform's API rejected it
 
 The remaining case is the platform itself saying no — a rate limit, a content policy match, a
-temporary outage on their end, or an account-level restriction Postfalcon has no visibility into.
+temporary outage on their end, or an account-level restriction Postcaster has no visibility into.
 These show up as an HTTP error from that platform's own API, and the fix depends entirely on
 what the platform is actually objecting to.
 
