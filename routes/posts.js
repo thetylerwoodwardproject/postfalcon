@@ -170,6 +170,10 @@ const updateMediaSchema = z.object({
   alt_text: z.string().trim().max(1000).nullable(),
 });
 
+const reorderMediaSchema = z.object({
+  media_ids: z.array(z.coerce.number().int().positive()).max(MAX_MEDIA_PER_POST),
+});
+
 // alt_texts is a JSON array of strings, matched by index to the uploaded files followed by the
 // media_urls. A malformed payload is ignored rather than failing the post.
 function parseAltTexts(altTexts) {
@@ -501,6 +505,28 @@ router.post(
       );
     }
     res.status(201).json(await fullPost(id));
+  })
+);
+
+// Sets the order of a post's media: media_ids lists every one of its media ids, first to last.
+router.put(
+  '/:id/media/order',
+  validate(reorderMediaSchema),
+  asyncHandler(async (req, res) => {
+    const id = parseId(req, res);
+    if (id === null) return;
+    if (!(await editablePost(req, res, id))) return;
+    const ids = req.body.media_ids;
+    const { rows } = await pool.query('SELECT id FROM post_media WHERE post_id = $1', [id]);
+    const current = new Set(rows.map((r) => Number(r.id)));
+    if (ids.length !== current.size || new Set(ids).size !== ids.length || !ids.every((m) => current.has(m))) {
+      return res.status(400).json({ error: "media_ids must list each of this post's media ids exactly once." });
+    }
+    await pool.query(
+      'UPDATE post_media SET position = o.ord - 1 FROM unnest($1::bigint[]) WITH ORDINALITY AS o(id, ord) WHERE post_media.id = o.id AND post_media.post_id = $2',
+      [ids, id]
+    );
+    res.json(await fullPost(id));
   })
 );
 

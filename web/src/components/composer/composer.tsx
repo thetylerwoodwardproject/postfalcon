@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ImagePlusIcon, XIcon } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { api, apiUpload, errorMessage } from '@/lib/api';
 import { PLATFORM_CHAR_LIMITS, refreshDashboard, type Post, type PostMedia } from '@/lib/posts';
 import type { SocialAccount } from '@/lib/platforms';
@@ -16,6 +16,21 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { Hint } from '@/components/composer/fields';
+import {
+  MAX_MEDIA,
+  MediaEditor,
+  fileProgress,
+  isVideo,
+  itemUrl,
+  linkLooksLikeVideo,
+  newItemsInUploadOrder,
+  orderToSave,
+  savedItem,
+  type FileItem,
+  type MediaItem,
+  type NewItem,
+  type UploadProgress,
+} from '@/components/composer/media';
 import { PostPreview, type PreviewMedia } from '@/components/composer/preview';
 import { TikTokPanel, tiktokPayload, tiktokPublishProblem, useTikTok } from '@/components/composer/tiktok';
 import {
@@ -33,11 +48,7 @@ import {
 // is a draft, post now (the scheduler's next run, within a minute) or a scheduled time with an
 // optional repeat. Unsaved work is never thrown away without asking.
 
-const MAX_MEDIA = 10;
-
 type Mode = 'draft' | 'now' | 'schedule';
-type SavedItem = PostMedia & { altText: string };
-type NewItem = { key: string; file: File; previewUrl: string; altText: string; duration: number | null };
 
 export type ComposerResult = { posts: Post[]; postNow: boolean; tiktokScheduled: boolean };
 
@@ -86,9 +97,10 @@ export function Composer({
     editing ? [editing.social_account_id] : defaultAccountId && accounts.some((a) => a.id === defaultAccountId) ? [defaultAccountId] : accounts[0] ? [accounts[0].id] : []
   );
   const [content, setContent] = useState(editing?.content ?? '');
-  const [saved, setSaved] = useState<SavedItem[]>(() => (editing?.media ?? []).map((m) => ({ ...m, altText: m.alt_text ?? '' })));
-  const [removedIds, setRemovedIds] = useState<number[]>([]);
-  const [added, setAdded] = useState<NewItem[]>([]);
+  const [items, setItems] = useState<MediaItem[]>(() => (editing?.media ?? []).map((m) => savedItem(m)));
+  // Removed items wait here for Save like every other change, so the newest can be undone.
+  const [trash, setTrash] = useState<{ item: MediaItem; index: number }[]>([]);
+  const [progress, setProgress] = useState<UploadProgress>({});
   const [mode, setMode] = useState<Mode>(startAt ? 'schedule' : 'draft');
   const [date, setDate] = useState(startAt ? toDateValue(startAt) : '');
   const [time, setTime] = useState(startAt ? toTimeValue(startAt) : '');
@@ -99,7 +111,6 @@ export function Composer({
   const youtubeSaved = useRef(editing?.platform_options?.youtube ?? null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
   const touch = () => setDirty(true);
 
   const picked = accounts.filter((a) => selected.includes(a.id));
@@ -115,10 +126,9 @@ export function Composer({
     }
   }, [youtubeShown]);
 
-  // Object URLs for picked files live until the composer closes.
-  const addedRef = useRef(added);
-  addedRef.current = added;
-  useEffect(() => () => addedRef.current.forEach((m) => URL.revokeObjectURL(m.previewUrl)), []);
+  // Object URLs for picked files live until the composer closes, since a removal can be undone.
+  const objectUrls = useRef<string[]>([]);
+  useEffect(() => () => objectUrls.current.forEach((url) => URL.revokeObjectURL(url)), []);
 
   useEffect(() => {
     if (!dirty) return;
@@ -130,16 +140,11 @@ export function Composer({
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const mediaItems: PreviewMedia[] = useMemo(
-    () => [
-      ...saved.map((m) => ({ url: m.url, video: m.media_type === 'video' })),
-      ...added.map((m) => ({ url: m.previewUrl, video: m.file.type.startsWith('video/') })),
-    ],
-    [saved, added]
-  );
+  const mediaItems: PreviewMedia[] = useMemo(() => items.map((m) => ({ url: itemUrl(m), video: isVideo(m) })), [items]);
   const hasVideo = mediaItems.some((m) => m.video);
   const publishing = mode !== 'draft';
-  const tiktokState = { accountCount: tiktok.accountCount, creator: tiktok.creator, choices: tiktok.choices, durations: added.map((m) => m.duration), hasVideo };
+  const durations = items.filter((m): m is FileItem => m.kind === 'file').map((m) => m.duration);
+  const tiktokState = { accountCount: tiktok.accountCount, creator: tiktok.creator, choices: tiktok.choices, durations, hasVideo };
   const problem =
     tiktokPublishProblem(tiktokState, publishing) || youtubePublishProblem(youtube, { shown: youtubeShown, publishing, hasVideo });
 
@@ -182,18 +187,74 @@ export function Composer({
 
   const addFiles = (files: FileList | null) => {
     if (!files) return;
-    const room = MAX_MEDIA - saved.length - added.length;
+    const room = MAX_MEDIA - items.length;
     if (files.length > room) toast.warning(`You can attach up to ${MAX_MEDIA} files per post.`);
-    const items = Array.from(files)
+    const picked: FileItem[] = Array.from(files)
       .slice(0, Math.max(0, room))
-      .map((file) => ({ key: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), altText: '', duration: null }));
-    if (!items.length) return;
+      .map((file) => ({ key: crypto.randomUUID(), kind: 'file', file, previewUrl: URL.createObjectURL(file), altText: '', duration: null }));
+    if (!picked.length) return;
+    objectUrls.current.push(...picked.map((m) => m.previewUrl));
     touch();
-    setAdded((a) => [...a, ...items]);
+    setItems((list) => [...list, ...picked]);
     // Feeds the TikTok panel's maximum-duration check once the metadata loads.
-    for (const item of items) {
+    for (const item of picked) {
       if (!item.file.type.startsWith('video/')) continue;
-      readVideoDuration(item.file).then((duration) => setAdded((a) => a.map((m) => (m.key === item.key ? { ...m, duration } : m))));
+      readVideoDuration(item.file).then((duration) => setItems((list) => list.map((m) => (m.key === item.key ? { ...m, duration } : m))));
+    }
+  };
+
+  const addLink = (url: string) => {
+    if (items.length >= MAX_MEDIA) return;
+    touch();
+    setItems((list) => [...list, { key: crypto.randomUUID(), kind: 'link', url, altText: '', video: linkLooksLikeVideo(url) }]);
+  };
+
+  const changeItems = (next: MediaItem[]) => {
+    touch();
+    setItems(next);
+  };
+
+  const removeItem = (key: string) => {
+    const index = items.findIndex((m) => m.key === key);
+    if (index < 0) return;
+    touch();
+    setTrash((t) => [...t, { item: items[index], index }]);
+    setItems((list) => list.filter((m) => m.key !== key));
+  };
+
+  const undoRemove = () => {
+    const last = trash.at(-1);
+    if (!last || items.length >= MAX_MEDIA) return;
+    setTrash((t) => t.slice(0, -1));
+    setItems((list) => [...list.slice(0, last.index), last.item, ...list.slice(last.index)]);
+  };
+
+  // Sends a request's new files and links, showing each file's share of the upload on its tile and
+  // the links as fetching once the files are through. Returns the new items in the server's order.
+  const uploadNew = async <T,>(path: string, body: FormData) => {
+    const fresh = newItemsInUploadOrder(items);
+    const files = fresh.filter((m): m is FileItem => m.kind === 'file');
+    files.forEach((m) => body.append('media', m.file));
+    const links = fresh.filter((m) => m.kind === 'link');
+    if (links.length) body.set('media_urls', JSON.stringify(links.map((m) => m.url)));
+    body.set('alt_texts', JSON.stringify(fresh.map((m) => m.altText.trim())));
+    const sizes = files.map((m) => m.file.size);
+    const show = (fraction: number) => {
+      const parts = fileProgress(sizes, fraction);
+      const next: UploadProgress = {};
+      files.forEach((m, i) => (next[m.key] = parts[i]));
+      links.forEach((m) => (next[m.key] = fraction >= 1 ? 'fetch' : 0));
+      setProgress(next);
+    };
+    show(0);
+    try {
+      const result = await apiUpload<T>(path, body, (pct) => {
+        setBusy(files.length ? `Uploading… ${pct}%` : 'Fetching media…');
+        show(pct / 100);
+      });
+      return { result, fresh };
+    } finally {
+      setProgress({});
     }
   };
 
@@ -226,35 +287,48 @@ export function Composer({
     }
   };
 
-  // The edit dialog's media changes go first: removals, alt text, then uploads, so a "post now"
-  // never goes out with half its media. State follows each step that succeeds, so retrying after
-  // a failure doesn't repeat what already went through.
+  // Puts a post's media in the order of the list. `ids` maps item keys to the post's media ids.
+  const saveOrder = async (postId: number | string, list: MediaItem[], ids: Map<string, number | string>, server: PostMedia[]) => {
+    const order = orderToSave(list, ids, server);
+    if (!order) return server;
+    const post = await api<Post>(`/api/v1/posts/${postId}/media/order`, { method: 'PUT', json: { media_ids: order } });
+    return post.media ?? [];
+  };
+
+  // The edit dialog's media changes go first: removals, alt text, uploads, then the order, so a
+  // "post now" never goes out with half its media. State follows each step that succeeds, so
+  // retrying after a failure doesn't repeat what already went through.
   const saveMedia = async (postId: number) => {
-    let removed = [...removedIds];
-    while (removed.length) {
-      await api(`/api/v1/posts/${postId}/media/${removed[0]}`, { method: 'DELETE' });
-      removed = removed.slice(1);
-      setRemovedIds(removed);
+    const removedIds = trash.flatMap((t) => (t.item.kind === 'saved' ? [t.item.media.id] : []));
+    for (const id of removedIds) {
+      await api(`/api/v1/posts/${postId}/media/${id}`, { method: 'DELETE' });
+      setTrash((t) => t.filter((x) => x.item.kind !== 'saved' || x.item.media.id !== id));
     }
-    let current = saved;
-    for (const m of saved) {
+    let list = items;
+    for (const m of items) {
+      if (m.kind !== 'saved') continue;
       const altText = m.altText.trim();
-      if (altText === (m.alt_text ?? '')) continue;
-      const updated = await api<PostMedia>(`/api/v1/posts/${postId}/media/${m.id}`, { method: 'PATCH', json: { alt_text: altText || null } });
-      current = current.map((x) => (x.id === m.id ? { ...x, alt_text: updated.alt_text } : x));
-      setSaved(current);
+      if (altText === (m.media.alt_text ?? '')) continue;
+      const updated = await api<PostMedia>(`/api/v1/posts/${postId}/media/${m.media.id}`, { method: 'PATCH', json: { alt_text: altText || null } });
+      list = list.map((x) => (x.key === m.key ? savedItem({ ...m.media, alt_text: updated.alt_text }, m.altText) : x));
+      setItems(list);
     }
-    if (added.length) {
-      const body = new FormData();
-      added.forEach((m) => body.append('media', m.file));
-      body.set('alt_texts', JSON.stringify(added.map((m) => m.altText)));
-      const post = await apiUpload<Post>(`/api/v1/posts/${postId}/media`, body, (pct) => setBusy(`Uploading… ${pct}%`));
-      const typed = new Map(current.map((m) => [m.id, m.altText]));
-      setSaved((post.media ?? []).map((m) => ({ ...m, altText: typed.get(m.id) ?? m.alt_text ?? '' })));
-      added.forEach((m) => URL.revokeObjectURL(m.previewUrl));
-      setAdded([]);
+    // What the server holds now, as far as this dialog knows. If that's stale (a retry after a
+    // failed save), orderToSave sees the mismatch and sends the order anyway, which is harmless.
+    const gone = new Set(removedIds.map(String));
+    let server = (editing?.media ?? []).filter((m) => !gone.has(String(m.id)));
+    if (list.some((m) => m.kind !== 'saved')) {
+      const known = new Set(server.map((m) => String(m.id)));
+      const { result: post, fresh } = await uploadNew<Post>(`/api/v1/posts/${postId}/media`, new FormData());
+      server = post.media ?? [];
+      const created = server.filter((m) => !known.has(String(m.id)));
+      const byKey = new Map<string, PostMedia>(fresh.map((m, i) => [m.key, created[i]]));
+      list = list.map((m) => (m.kind === 'saved' ? m : savedItem(byKey.get(m.key)!, m.altText)));
+      setItems(list);
       setBusy('Saving…');
     }
+    const ids = new Map(list.flatMap((m) => (m.kind === 'saved' ? [[m.key, m.media.id] as const] : [])));
+    await saveOrder(postId, list, ids, server);
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -308,16 +382,24 @@ export function Composer({
           body.set('repeat_interval', repeatInterval);
           if (repeatUntilLocal) body.set('repeat_until', new Date(repeatUntilLocal).toISOString());
         }
-        if (added.length) {
-          added.forEach((m) => body.append('media', m.file));
-          body.set('alt_texts', JSON.stringify(added.map((m) => m.altText)));
-        }
         if (tiktokOptions) body.set('tiktok_options', JSON.stringify(tiktokOptions));
         if (youtubeOptions) body.set('youtube_options', JSON.stringify(youtubeOptions));
-        const created = added.length
-          ? await apiUpload<Post | { posts: Post[] }>('/api/v1/posts', body, (pct) => setBusy(`Uploading… ${pct}%`))
-          : await api<Post | { posts: Post[] }>('/api/v1/posts', { method: 'POST', body });
+        let created: Post | { posts: Post[] };
+        let fresh: NewItem[] = [];
+        if (items.length) ({ result: created, fresh } = await uploadNew<Post | { posts: Post[] }>('/api/v1/posts', body));
+        else created = await api<Post | { posts: Post[] }>('/api/v1/posts', { method: 'POST', body });
         posts = 'posts' in created ? created.posts : [created];
+        // The server stores files before links; put each channel's copy in the order picked.
+        if (fresh.length > 1) {
+          setBusy('Saving…');
+          posts = await Promise.all(
+            posts.map(async (post) => {
+              const server = post.media ?? [];
+              const ids = new Map(fresh.map((m, i) => [m.key, server[i]?.id]).filter((e): e is [string, number] => e[1] !== undefined));
+              return { ...post, media: await saveOrder(post.id, items, ids, server) };
+            })
+          );
+        }
       }
       refreshDashboard(qc);
       onSaved({ posts, postNow, tiktokScheduled });
@@ -325,27 +407,6 @@ export function Composer({
       toast.error(errorMessage(err));
     } finally {
       setBusy(null);
-    }
-  };
-
-  const tiles = [
-    ...saved.map((m, i) => ({ key: `s${m.id}`, url: m.url, video: m.media_type === 'video', altText: m.altText, source: 'saved' as const, i })),
-    ...added.map((m, i) => ({ key: m.key, url: m.previewUrl, video: m.file.type.startsWith('video/'), altText: m.altText, source: 'new' as const, i })),
-  ];
-
-  const setAlt = (source: 'saved' | 'new', i: number, value: string) => {
-    if (source === 'saved') setSaved((s) => s.map((m, j) => (j === i ? { ...m, altText: value } : m)));
-    else setAdded((a) => a.map((m, j) => (j === i ? { ...m, altText: value } : m)));
-  };
-
-  const removeTile = (source: 'saved' | 'new', i: number) => {
-    touch();
-    if (source === 'saved') {
-      setRemovedIds((r) => [...r, saved[i].id]);
-      setSaved((s) => s.filter((_, j) => j !== i));
-    } else {
-      URL.revokeObjectURL(added[i].previewUrl);
-      setAdded((a) => a.filter((_, j) => j !== i));
     }
   };
 
@@ -357,6 +418,9 @@ export function Composer({
       <DialogContent
         showClose={false}
         aria-describedby={undefined}
+        onEscapeKeyDown={(e) => {
+          if (e.target instanceof HTMLElement && e.target.closest('[data-local-escape]')) e.preventDefault();
+        }}
         className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-0 p-0 md:top-1/2 md:left-1/2 md:h-[min(60rem,calc(100dvh-2rem))] md:w-[calc(100%-2rem)] md:max-w-6xl md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border"
       >
         <form onSubmit={submit} onChange={touch} className="flex min-h-0 flex-1 flex-col">
@@ -422,43 +486,22 @@ export function Composer({
               </Section>
 
               <Section title="Media">
-                {tiles.length > 0 && (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {tiles.map((t) => (
-                      <div key={t.key} className="grid gap-1.5">
-                        <div className="relative aspect-square overflow-hidden rounded-md border bg-muted">
-                          {t.video ? <video src={t.url} muted className="size-full object-cover" /> : <img src={t.url} alt="" className="size-full object-cover" />}
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="secondary"
-                            className="absolute top-1.5 right-1.5 size-8 rounded-full shadow"
-                            aria-label="Remove"
-                            onClick={() => removeTile(t.source, t.i)}
-                          >
-                            <XIcon />
-                          </Button>
-                        </div>
-                        <Input aria-label="Alt text" placeholder="Alt text (optional)" value={t.altText} onChange={(e) => setAlt(t.source, t.i, e.target.value)} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {tiles.length < MAX_MEDIA && (
-                  <>
-                    <input ref={fileInput} type="file" accept="image/*,video/*" multiple hidden onChange={(e) => {
-                      addFiles(e.target.files);
-                      e.target.value = '';
-                    }} />
-                    <Button type="button" variant="outline" className="w-fit" onClick={() => fileInput.current?.click()}>
-                      <ImagePlusIcon /> Add photo or video <span className="text-muted-foreground">(up to {MAX_MEDIA})</span>
-                    </Button>
-                  </>
-                )}
+                <MediaEditor
+                  items={items}
+                  progress={progress}
+                  disabled={!!busy}
+                  onChange={changeItems}
+                  onAddFiles={addFiles}
+                  onAddLink={addLink}
+                  onRemove={removeItem}
+                  removed={trash.at(-1)?.item ?? null}
+                  removedCount={trash.length}
+                  onUndo={undoRemove}
+                />
               </Section>
 
               {tiktokIds.length > 0 && (
-                <TikTokPanel tiktok={tiktok} displayName={picked.find((a) => a.platform === 'tiktok')?.display_name ?? ''} durations={added.map((m) => m.duration)} />
+                <TikTokPanel tiktok={tiktok} displayName={picked.find((a) => a.platform === 'tiktok')?.display_name ?? ''} durations={durations} />
               )}
               {youtubeShown && <YouTubePanel choices={youtube} onChange={setYoutube} />}
             </div>

@@ -71,6 +71,7 @@
             <tr><td><code>POST /api/v1/posts/:id/media</code></td><td>Add images or videos to a post that isn't publishing or published yet (multipart <code>media</code> files and/or <code>media_urls</code>, optional <code>alt_texts</code>); appended after its existing media, returns the post</td></tr>
             <tr><td><code>PATCH /api/v1/posts/:id/media/:media_id</code></td><td>Change one media item's <code>alt_text</code> (<code>null</code> clears it)</td></tr>
             <tr><td><code>DELETE /api/v1/posts/:id/media/:media_id</code></td><td>Remove one media item from a post</td></tr>
+            <tr><td><code>PUT /api/v1/posts/:id/media/order</code></td><td>Reorder a post's media: <code>media_ids</code> lists every one of its media ids, first to last; returns the post</td></tr>
             <tr><td><code>GET /api/v1/analytics/summary</code></td><td>Posts, views, likes, comments and shares for posts published in a period (<code>?days=7|30|90</code>, default 7; <code>?tz=</code> an IANA timezone for day buckets, default UTC): per-day series, per-platform breakdown, top posts, plus all-time totals. A metric is <code>null</code> when no post in scope reports it.</td></tr>
             <tr><td><code>GET /api/v1/webhooks</code></td><td>List your webhook endpoints <span class="hint">(Team &amp; Pro plans)</span></td></tr>
             <tr><td><code>POST /api/v1/webhooks</code></td><td>Register an endpoint (<code>url</code>, optional <code>events</code>) &mdash; returns the signing <code>secret</code> once</td></tr>
@@ -92,7 +93,8 @@
       <p>
         Each post's <code>media</code> array carries an <code>id</code> per item. Until the post starts
         publishing you can add more with <code>POST /api/v1/posts/:id/media</code>, relabel one with
-        <code>PATCH &hellip;/media/:media_id</code>, or take one off with <code>DELETE &hellip;/media/:media_id</code>;
+        <code>PATCH &hellip;/media/:media_id</code>, take one off with <code>DELETE &hellip;/media/:media_id</code>, or reorder them with
+        <code>PUT &hellip;/media/order</code> and <code>{"media_ids": [&hellip;]}</code>;
         once it's <code>posting</code> or <code>posted</code> those answer <code>409 post_not_editable</code>.
         In a cross-post each channel's post has its own copy, so these change one channel at a time.
       </p>
