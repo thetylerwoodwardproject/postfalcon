@@ -399,9 +399,37 @@ function renderMediaFirstPreview(account, content, media, limit, { needs }) {
         ${accountAvatarHtml(account)}
         <span class="pv-name">${escapeHtml(account.display_name)}</span>
       </div>
-      <div class="pv-square">${first ? previewMediaEl(first) : previewPlaceholder(`${platformDisplayName(account.platform)} needs ${needs === 'image' ? 'an image' : 'a photo or video'}`)}</div>
+      <div class="pv-square">${first && account.platform === 'instagram' && !first.video ? `<img class="pv-backdrop" src="${escapeHtml(first.url)}" alt="" aria-hidden="true">` : ''}${first ? previewMediaEl(first) : previewPlaceholder(`${platformDisplayName(account.platform)} needs ${needs === 'image' ? 'an image' : 'a photo or video'}`)}</div>
       ${content ? `<p class="pv-text"><strong>${escapeHtml(account.display_name)}</strong> ${previewCaptionHtml(content, limit)}</p>` : ''}
     </div>`;
+}
+
+// Instagram/Pinterest show a post in the media's own shape, so the frame takes it on once the
+// photo or video has loaded (it starts square). Instagram photos are the exception: one outside
+// 4:5 to 1.91:1 is centred on a blurred copy of itself at the nearest allowed shape when it
+// publishes (lib/imageFit.js), which is what the .pv-backdrop image under it shows here.
+const IG_MIN_RATIO = 4 / 5;
+const IG_MAX_RATIO = 1.91;
+const PV_MEDIA_MAX_HEIGHT = 460;
+
+function fitMediaFrames(container, platform) {
+  container.querySelectorAll('.pv-square').forEach((frame) => {
+    const el = frame.querySelector('img:not(.pv-backdrop), video');
+    if (!el) return;
+    const apply = () => {
+      const w = el.naturalWidth || el.videoWidth;
+      const h = el.naturalHeight || el.videoHeight;
+      if (!w || !h) return;
+      let ratio = w / h;
+      if (platform === 'instagram' && el.tagName === 'IMG') {
+        ratio = Math.min(IG_MAX_RATIO, Math.max(IG_MIN_RATIO, ratio));
+      }
+      frame.style.aspectRatio = String(ratio);
+      frame.style.maxWidth = `${Math.round(PV_MEDIA_MAX_HEIGHT * ratio)}px`;
+    };
+    if ((el.tagName === 'IMG' && el.complete) || el.readyState >= 1) apply();
+    else el.addEventListener(el.tagName === 'IMG' ? 'load' : 'loadedmetadata', apply, { once: true });
+  });
 }
 
 function renderFeedPreview(account, content, media, limit) {
@@ -492,6 +520,7 @@ function updatePostPreview() {
     const old = keep.get(el.dataset.previewSrc);
     if (old) el.replaceWith(old);
   });
+  fitMediaFrames(body, account.platform);
 
   const over = limit ? content.length - limit : 0;
   note.hidden = over <= 0;
