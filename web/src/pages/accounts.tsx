@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCan } from '@/lib/bootstrap';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
@@ -122,6 +123,8 @@ function ConnectedAccounts({ options }: { options?: ConnectOptions }) {
     return p.connect === 'oauth' && p.connectPath ? p.connectPath : `#connect-${p.id}`;
   };
 
+  const canManage = useCan('manager');
+
   const onRemove = async (a: SocialAccount) => {
     const ok = await confirm('All of its scheduled and past posts will be deleted too.', {
       title: `Remove ${a.display_name}?`,
@@ -141,7 +144,9 @@ function ConnectedAccounts({ options }: { options?: ConnectOptions }) {
         {isError && <p className="text-sm text-muted-foreground">Failed to load accounts.</p>}
         {accounts?.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No accounts connected yet. Pick a platform below: it only takes a minute, and you can schedule your first post straight after.
+            {canManage
+              ? 'No accounts connected yet. Pick a platform below: it only takes a minute, and you can schedule your first post straight after.'
+              : 'No accounts connected yet. A manager or admin connects them for the team.'}
           </p>
         )}
         {!!accounts?.length && (
@@ -159,25 +164,27 @@ function ConnectedAccounts({ options }: { options?: ConnectOptions }) {
                         <span className="text-xs text-muted-foreground">{PLATFORM_META[a.platform]?.name ?? a.platform}</span>
                         <IssueBadge account={a} />
                       </div>
-                      {a.platform === 'pinterest' && <PinterestBoard accountId={a.id} />}
+                      {a.platform === 'pinterest' && canManage && <PinterestBoard accountId={a.id} />}
                     </div>
                   </div>
-                  <div className="flex gap-2 sm:shrink-0">
-                    {target && (
-                      <Button size="sm" asChild className="flex-1 sm:flex-none">
-                        <a href={target}>Reconnect</a>
+                  {canManage && (
+                    <div className="flex gap-2 sm:shrink-0">
+                      {target && (
+                        <Button size="sm" asChild className="flex-1 sm:flex-none">
+                          <a href={target}>Reconnect</a>
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 text-destructive sm:flex-none"
+                        disabled={remove.isPending && remove.variables === a.id}
+                        onClick={() => onRemove(a)}
+                      >
+                        Remove
                       </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="flex-1 text-destructive sm:flex-none"
-                      disabled={remove.isPending && remove.variables === a.id}
-                      onClick={() => onRemove(a)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
+                    </div>
+                  )}
                 </li>
               );
             })}
@@ -427,6 +434,7 @@ function useConnectErrors() {
 
 export default function AccountsPage() {
   const options = useConnectOptions();
+  const canManage = useCan('manager');
   useConnectErrors();
   return (
     <AppShell title="Accounts" wide>
@@ -435,7 +443,12 @@ export default function AccountsPage() {
       {options.isError && (
         <p className="text-sm text-muted-foreground">Couldn't load the platforms. Try reloading the page.</p>
       )}
-      {options.data && <ConnectOptionsSection options={options.data} />}
+      {options.data && canManage && <ConnectOptionsSection options={options.data} />}
+      {!canManage && (
+        <p className="text-sm text-muted-foreground">
+          These are the team's accounts. Connecting or removing one is up to a manager or admin.
+        </p>
+      )}
     </AppShell>
   );
 }

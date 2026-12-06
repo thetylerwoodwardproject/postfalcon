@@ -52,8 +52,12 @@ beforeAll(async () => {
 
 // The public website (landing page, blog) defaults to off (lib/instanceSettings.js). Most page tests are about that
 // website, so it's switched on for each test; a test of the default clears it.
+// Open sign-ups join as viewers by default (lib/signups.js getSignupRole). Most tests are about
+// what someone does with their own posts and accounts, so each test's sign-ups join as managers;
+// tests/team.test.js covers the roles themselves.
 beforeEach(async () => {
   await pool.query(`INSERT INTO instance_settings (key, value) VALUES ('public_site', '"on"') ON CONFLICT (key) DO NOTHING`);
+  await pool.query(`INSERT INTO instance_settings (key, value) VALUES ('signup_role', '"manager"') ON CONFLICT (key) DO NOTHING`);
 });
 
 afterEach(async () => {

@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react';
-import { CheckCircle2Icon, CircleAlertIcon, TriangleAlertIcon } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { CheckCircle2Icon, CircleAlertIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 // Pieces shared by the admin pages (web/src/pages/admin-*.tsx), which replace views/admin-*.ejs.
 
@@ -133,4 +137,30 @@ export function Bad({ children }: { children: ReactNode }) {
 
 export function Code({ children }: { children: ReactNode }) {
   return <code className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em] break-all">{children}</code>;
+}
+
+// A link made for someone to pass on (invite, password reset), shown once with a Copy button.
+export function LinkField({ id, label, value }: { id: string; label: string; value: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.select(), [value]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success('Link copied.');
+    } catch {
+      input.current?.select();
+      toast.warning('Select the link and copy it with Ctrl+C.');
+    }
+  };
+  return (
+    <div className="grid gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex gap-2">
+        <Input ref={input} id={id} value={value} readOnly className="font-mono" onFocus={(e) => e.currentTarget.select()} />
+        <Button type="button" variant="outline" onClick={copy}>
+          <CopyIcon /> Copy
+        </Button>
+      </div>
+    </div>
+  );
 }

@@ -94,15 +94,15 @@ describe('post analytics API', () => {
     expect(res.body.topPost.platform).toBe('youtube');
   });
 
-  it('only aggregates the requesting user\'s own posts', async () => {
+  it("aggregates the whole team's posts, whoever wrote them", async () => {
     const { client: clientA, userId: userA } = await loginNewUser();
     const { userId: userB } = await loginNewUser();
     const accountB = await createAccount(userB);
     await createPostedPost(userB, accountB, { metrics: { views: 999, likes: 1, comments: 1, shares: 1 } });
 
     const res = await clientA.get('/api/v1/analytics/summary');
-    expect(res.body.totals.views).toBe(0);
-    expect(res.body.topPost).toBeNull();
+    expect(res.body.totals.views).toBe(999);
+    expect(res.body.topPost).not.toBeNull();
     expect(userA).not.toBe(userB);
   });
 

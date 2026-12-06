@@ -38,14 +38,14 @@ router.get(
   asyncHandler(async (req, res) => {
     const days = RANGES.includes(Number(req.query.days)) ? Number(req.query.days) : DEFAULT_RANGE;
     const tz = await resolveTimeZone(req.query.tz);
-    // $2 = timezone, $3 = range length in days. rangeStart is midnight (in tz) of the first day.
-    const firstDay = `((now() AT TIME ZONE $2)::date - ($3::int - 1))`;
-    const rangeStart = `(${firstDay})::timestamp AT TIME ZONE $2`;
-    const params = [req.user.id, tz, days];
+    // The team's analytics. $1 = timezone, $2 = range length in days. rangeStart is midnight (in tz) of the first day.
+    const firstDay = `((now() AT TIME ZONE $1)::date - ($2::int - 1))`;
+    const rangeStart = `(${firstDay})::timestamp AT TIME ZONE $1`;
+    const params = [tz, days];
 
     const { rows: dayRows } = await pool.query(
       `WITH day_list AS (
-         SELECT generate_series(${firstDay}, (now() AT TIME ZONE $2)::date, interval '1 day')::date AS day
+         SELECT generate_series(${firstDay}, (now() AT TIME ZONE $1)::date, interval '1 day')::date AS day
        )
        SELECT to_char(day_list.day, 'YYYY-MM-DD') AS date,
               COUNT(p.id)::int AS published,
@@ -55,7 +55,7 @@ router.get(
               COALESCE(SUM(p.metric_shares), 0)::int AS shares
        FROM day_list
        LEFT JOIN posts p
-         ON p.user_id = $1 AND p.status = 'posted' AND (p.posted_at AT TIME ZONE $2)::date = day_list.day
+         ON p.status = 'posted' AND (p.posted_at AT TIME ZONE $1)::date = day_list.day
        GROUP BY day_list.day
        ORDER BY day_list.day`,
       params
@@ -75,8 +75,7 @@ router.get(
                 FILTER (WHERE status = 'posted' AND posted_at >= ${rangeStart} AND metric_views > 0) AS engaged_on_viewed,
               SUM(metric_views)
                 FILTER (WHERE status = 'posted' AND posted_at >= ${rangeStart} AND metric_views > 0) AS viewed
-       FROM posts
-       WHERE user_id = $1`,
+       FROM posts`,
       params
     );
     const p = periodRows[0];
@@ -100,7 +99,7 @@ router.get(
               SUM(p.metric_shares) AS shares
        FROM posts p
        JOIN social_accounts sa ON sa.id = p.social_account_id
-       WHERE p.user_id = $1 AND p.status = 'posted' AND p.posted_at >= ${rangeStart}
+       WHERE p.status = 'posted' AND p.posted_at >= ${rangeStart}
        GROUP BY sa.platform
        ORDER BY posts DESC, sa.platform`,
       params
@@ -119,7 +118,7 @@ router.get(
               sa.platform, sa.display_name AS account_display_name
        FROM posts p
        JOIN social_accounts sa ON sa.id = p.social_account_id
-       WHERE p.user_id = $1 AND p.status = 'posted' AND p.posted_at >= ${rangeStart}
+       WHERE p.status = 'posted' AND p.posted_at >= ${rangeStart}
        ORDER BY COALESCE(p.metric_views, -1) DESC,
                 COALESCE(p.metric_likes, 0) + COALESCE(p.metric_comments, 0) + COALESCE(p.metric_shares, 0) DESC,
                 p.posted_at DESC
@@ -136,8 +135,7 @@ router.get(
               COUNT(*) AS posts_posted,
               MAX(metrics_updated_at) AS metrics_updated_at
        FROM posts
-       WHERE user_id = $1 AND status = 'posted'`,
-      [req.user.id]
+       WHERE status = 'posted'`
     );
     const totals = totalsRows[0];
 
@@ -146,11 +144,10 @@ router.get(
               posts.posted_at, social_accounts.platform
        FROM posts
        JOIN social_accounts ON social_accounts.id = posts.social_account_id
-       WHERE posts.user_id = $1 AND posts.status = 'posted' AND posts.posted_at >= now() - interval '7 days'
+       WHERE posts.status = 'posted' AND posts.posted_at >= now() - interval '7 days'
          AND (posts.metric_views IS NOT NULL OR posts.metric_likes IS NOT NULL)
        ORDER BY COALESCE(posts.metric_views, posts.metric_likes, 0) DESC
-       LIMIT 1`,
-      [req.user.id]
+       LIMIT 1`
     );
 
     res.json({

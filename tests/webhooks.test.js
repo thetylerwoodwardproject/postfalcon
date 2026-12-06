@@ -64,12 +64,15 @@ describe('webhooks API', () => {
     expect(res.status).toBe(400);
   });
 
-  it("won't delete another user's webhook", async () => {
+  it("shares webhooks with the team; only a manager changes them", async () => {
     const { client: a } = await loginNewUser();
+    const created = await a.post('/api/v1/webhooks').send({ url: 'https://example.com/team' });
     const { client: b } = await loginNewUser();
-    const created = await a.post('/api/v1/webhooks').send({ url: 'https://example.com/mine' });
+    await pool.query("UPDATE users SET role = 'editor' WHERE id = (SELECT max(id) FROM users)");
 
-    const res = await b.delete(`/api/v1/webhooks/${created.body.id}`);
-    expect(res.status).toBe(404);
+    expect((await b.get('/api/v1/webhooks')).body.map((w) => w.url)).toEqual(['https://example.com/team']);
+    expect((await b.delete(`/api/v1/webhooks/${created.body.id}`)).status).toBe(403);
+    expect((await b.post('/api/v1/webhooks').send({ url: 'https://example.com/b' })).status).toBe(403);
+    expect((await a.delete(`/api/v1/webhooks/${created.body.id}`)).status).toBe(204);
   });
 });

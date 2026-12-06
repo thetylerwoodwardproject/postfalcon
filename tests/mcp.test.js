@@ -9,6 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import app from '../app.js';
 import { pool } from '../db/pool.js';
+import { pool } from '../db/pool.js';
 import { hashToken } from '../lib/tokens.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -290,7 +291,7 @@ describe('mcp server', () => {
     }
   }, 20000);
 
-  it("scopes posts to the calling user's own token", async () => {
+  it("shows a teammate's token the team's posts, and keeps a viewer's token read-only", async () => {
     const userA = await createUserWithToken('mcp-tenant-a@example.com');
     const accountA = await userA.agent
       .post('/api/v1/social-accounts')
@@ -309,10 +310,17 @@ describe('mcp server', () => {
     const clientB = await connectMcpClient(userB.token);
     try {
       const postsForB = toolJson(await clientB.callTool({ name: 'list_posts', arguments: {} }));
-      expect(postsForB).toHaveLength(0);
+      expect(postsForB.map((p) => p.content)).toEqual(['from user A']);
 
       const accountsForB = toolJson(await clientB.callTool({ name: 'list_accounts', arguments: {} }));
-      expect(accountsForB).toHaveLength(0);
+      expect(accountsForB).toHaveLength(1);
+
+      await pool.query("UPDATE users SET role = 'viewer' WHERE email = 'mcp-tenant-b@example.com'");
+      const refused = await clientB.callTool({
+        name: 'create_post',
+        arguments: { social_account_id: accountA.body.id, content: 'from a viewer' },
+      });
+      expect(refused.isError).toBe(true);
     } finally {
       await clientB.close();
     }

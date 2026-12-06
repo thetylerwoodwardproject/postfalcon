@@ -327,9 +327,21 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - All DB access is raw SQL via `pool.query()` (the `pg` package) — no ORM. Keep it that way; don't introduce one.
 - Schema changes go in a new numbered file under `db/migrations/` (`008_whatever.sql`, sequential, never edit an
   already-applied migration). `schema_migrations` tracks what's been applied; `npm run migrate` runs pending ones.
-- Scope every query to `req.user.id` (or join through it) — there's no other tenant isolation. Copy the pattern in
-  `routes/posts.js`/`routes/socialAccounts.js` for "list mine", "get mine by id" (404, not 403, for someone else's
-  row), etc.
+- **One shared team per server (2026-12-06, migration 034).** Posts, social accounts, webhooks and analytics are the
+  team's: queries on them are NOT scoped to `req.user.id`, whose `user_id` column now only records who created the
+  row (posts keep their author on edit; `lib/accounts.js` hands a deleted member's rows to the longest-serving admin
+  left). What a person may change is their role, `lib/roles.js`: viewer (reads only), editor (posts and media),
+  manager (also social accounts, connect routes, webhooks, and viewers/editors/invites on the Team page), admin
+  (`users.is_admin`, everything; `users.role` is ignored while it's set). Enforced on the server only by
+  middleware in app.js: `writesNeed('editor')` on /api/v1/posts, `writesNeed('manager')` on social-accounts and
+  webhooks, `connectNeedsManager` on every platform router (its GET `/accounts/:id/...` reads stay open), and
+  `/api/team` (routes/team.js, session only, manager+). A refusal is 403 `{error:'forbidden', message}`. The React
+  app hides what a role can't use via `useCan()` (web/src/lib/bootstrap.ts; the bootstrap carries `user.role`).
+  A new route on team data: no `user_id` filter, and put it behind the right role. Per-person data stays scoped to
+  `req.user.id`: API tokens, OAuth apps, password, onboarding dismissals. Social accounts are unique per
+  `(platform, external_account_id)`, so connect routes use `ON CONFLICT (platform, external_account_id)` and a
+  reconnect by anyone updates the team's one row. Open sign-ups join as the instance setting `signup_role`
+  (default viewer, Admin -> Members -> Sign-ups); an invite link carries its own role (`invites.role`).
 - `requireAuth` (middleware/auth.js) accepts either a Passport session or a Bearer `api_tokens` token, so every
   `/api/*` route works for both the browser and MCP/agent callers. Don't add a second auth mechanism — extend this
   one if new callers need something.
@@ -345,10 +357,11 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - Admin pages (`requireAdmin`, linked from the sidebar's admin-only section): `/admin/overview` (setup warnings —
   test-mode/sandbox settings left on, missing config — scheduler heartbeat via `lib/schedulerHeartbeat.js` plus
   overdue posts, publishing failures and reconnects, storage use; all from `lib/adminStatus.js`, never returning
-  secret values), `/admin/team` (was `/admin/customers`, which now 301s there; member lookup, and make/remove
+  secret values), `/admin/team` (shown as Members; was `/admin/customers`, which now 301s there; member lookup, and make/remove
   admins — an admin can't remove their own rights, so one always remains; the very first account on a fresh install
   is made admin by a trigger, migration 028, which tests/setup.js disables for the suite; plus
-  the Sign-ups section: open / invite-only / closed and one-time 14-day invite links, `lib/signups.js` +
+  the Sign-ups section: open / invite-only / closed and the role open sign-ups get (one-time 14-day invite links, each
+  with a role, are on the Team page, `/team`), `lib/signups.js` +
   migration 029 — both account-creating paths, POST /api/users and a first Google sign-in, go through
   `signupGate()` + `createUserThroughGate()`, and the first account on an empty instance is always allowed; and per
   customer: password-reset link to hand over, resend/mark email verification, suspend (`users.suspended_at`,
@@ -451,7 +464,7 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 
 ## Before adding a feature, check
 
-- **New API route?** New/extended zod schema, `validate()` + `asyncHandler()`, scoped to `req.user.id`, mounted
+- **New API route?** New/extended zod schema, `validate()` + `asyncHandler()`, behind the right team role (team data) or scoped to `req.user.id` (per-person data), mounted
   in `app.js` behind `requireAuth`, and a test in the matching `tests/*.test.js` file. If it's meant for external
   scripts/agents (not just the Postcaster frontend), mount it under `/api/v1`, add `apiLimiter`, and document it in
   `views/api-docs.ejs`.

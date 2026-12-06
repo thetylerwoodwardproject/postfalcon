@@ -234,14 +234,15 @@ describe('pinterest board picker', () => {
     });
   });
 
-  it("404s for another user's Pinterest account", async () => {
+  it("404s for a missing Pinterest account; only a manager changes the board", async () => {
     const { accountId } = await loginWithPinterestAccount();
-    const other = await loginNewUser();
+    const editor = await loginNewUser();
+    await pool.query("UPDATE users SET role = 'editor' WHERE id = (SELECT max(id) FROM users)");
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    expect((await other.get(`/api/pinterest/accounts/${accountId}/boards`)).status).toBe(404);
-    expect((await other.patch(`/api/pinterest/accounts/${accountId}/board`).send({ board_id: 'b1' })).status).toBe(404);
+    expect((await editor.get('/api/pinterest/accounts/999999/boards')).status).toBe(404);
+    expect((await editor.patch(`/api/pinterest/accounts/${accountId}/board`).send({ board_id: 'b1' })).status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 

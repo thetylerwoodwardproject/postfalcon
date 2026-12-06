@@ -33,8 +33,7 @@ router.get(
               -- (LinkedIn, Pinterest, Threads); warn a week ahead.
               (refresh_token IS NULL AND token_expires_at IS NOT NULL
                 AND token_expires_at < now() + interval '7 days') AS expires_soon
-       FROM social_accounts WHERE user_id = $1 ORDER BY created_at`,
-      [req.user.id]
+       FROM social_accounts ORDER BY created_at`
     );
     res.json(result.rows);
   })
@@ -81,13 +80,13 @@ router.delete(
     const mediaRows = await pool.query(
       `SELECT pm.url FROM post_media pm
        JOIN posts p ON p.id = pm.post_id
-       WHERE p.social_account_id = $1 AND p.user_id = $2`,
-      [id, req.user.id]
+       WHERE p.social_account_id = $1`,
+      [id]
     );
 
     const result = await pool.query(
-      'DELETE FROM social_accounts WHERE id = $1 AND user_id = $2 RETURNING id, platform, access_token, refresh_token',
-      [id, req.user.id]
+      'DELETE FROM social_accounts WHERE id = $1 RETURNING id, platform, access_token, refresh_token',
+      [id]
     );
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'not found' });

@@ -430,8 +430,12 @@ describe('admin sign-ups and invites', () => {
     const admin = await signupAndLogin(email);
     await makeAdmin(email);
 
-    expect((await admin.get('/api/admin/signups')).body).toEqual({ mode: 'open', invites: [] });
-    expect((await admin.post('/api/admin/signups').send({ mode: 'closed' })).body).toEqual({ mode: 'closed' });
+    // tests/setup.js makes open sign-ups join as managers for the rest of the suite.
+    expect((await admin.get('/api/admin/signups')).body).toEqual({ mode: 'open', role: 'manager', invites: [] });
+    expect((await admin.post('/api/admin/signups').send({ mode: 'closed', role: 'viewer' })).body).toEqual({
+      mode: 'closed',
+      role: 'viewer',
+    });
     expect((await admin.get('/api/admin/signups')).body.mode).toBe('closed');
     expect((await admin.post('/api/admin/signups').send({ mode: 'whoever' })).status).toBe(400);
 

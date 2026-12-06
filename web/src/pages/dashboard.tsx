@@ -11,7 +11,7 @@ import type { EventClickArg, EventContentArg, EventDropArg, EventInput } from '@
 import { AlertTriangleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlusIcon, RotateCwIcon, XIcon } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useSocialAccounts } from '@/lib/accounts';
-import { useBootstrap } from '@/lib/bootstrap';
+import { useBootstrap, useCan } from '@/lib/bootstrap';
 import { connectionIssue } from '@/lib/platforms';
 import { ONBOARDING_KEY, platformName, postsQuery, readablePostError, refreshDashboard, type Post, type PostStatus } from '@/lib/posts';
 import { AppShell, AppLink } from '@/components/app-shell';
@@ -394,6 +394,8 @@ export default function DashboardPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: boot } = useBootstrap();
+  // A viewer sees the calendar and drafts but can't change them (the server refuses it anyway).
+  const canEdit = useCan('editor');
   const [params] = useSearchParams();
   const accountFilter = params.get('account');
   const { data: accounts = [], isPending: accountsLoading } = useSocialAccounts();
@@ -461,10 +463,10 @@ export default function DashboardPage() {
           start: p.scheduled_for!,
           classNames: [`cal-status-${p.status}`],
           // Only a still-scheduled post can move; a posted (or failed) one's slot is history.
-          editable: p.status === 'scheduled',
+          editable: canEdit && p.status === 'scheduled',
           extendedProps: { post: p },
         })),
-    [calendarQuery.data]
+    [calendarQuery.data, canEdit]
   );
 
   const drafts = draftsQuery.data ?? [];
@@ -482,13 +484,13 @@ export default function DashboardPage() {
   const draggable = useRef<Draggable | null>(null);
   const draftsRef = useCallback((el: HTMLUListElement | null) => {
     draggable.current?.destroy();
-    draggable.current = el
+    draggable.current = el && canEdit
       ? new Draggable(el, {
           itemSelector: '[data-draft-id]',
           eventData: (item) => ({ title: shorten(item.dataset.content ?? ''), duration: '00:30' }),
         })
       : null;
-  }, []);
+  }, [canEdit]);
 
   const openNew = (prefillDate: Date | null = null) => {
     if (!accountsLoading && accounts.length === 0) {
@@ -561,6 +563,7 @@ export default function DashboardPage() {
   };
 
   const onDateClick = (info: DateClickArg) => {
+    if (!canEdit) return;
     const start = pickedStart(info.date, info.allDay);
     if (start) openNew(start);
   };
@@ -592,6 +595,15 @@ export default function DashboardPage() {
 
   const onEventClick = async (info: EventClickArg) => {
     const post = info.event.extendedProps.post as Post;
+    if (!canEdit) {
+      const when = new Date(post.posted_at || post.scheduled_for!).toLocaleString();
+      await confirm(`${post.account_display_name || platformName(post.platform)} · ${when}\n\n${post.content}`, {
+        title: `${post.status[0].toUpperCase()}${post.status.slice(1)} post`,
+        confirmText: 'Close',
+        cancelText: null,
+      });
+      return;
+    }
     if (post.status === 'posting') return void toast.warning('This post is being published right now.');
     if (post.status === 'scheduled') {
       try {
@@ -635,7 +647,7 @@ export default function DashboardPage() {
         <span className="min-w-0 truncate">{arg.event.title}</span>
         {post.status === 'posted' && <CheckIcon className="size-3.5 shrink-0" aria-label="Posted" />}
         {post.status === 'posting' && <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-label="Publishing now" />}
-        {post.status === 'failed' && (
+        {post.status === 'failed' && canEdit && (
           <button
             type="button"
             title="Retry this post"
@@ -670,9 +682,11 @@ export default function DashboardPage() {
       title="Calendar"
       wide="full"
       actions={
-        <Button size="sm" className="h-9 md:h-8" onClick={() => openNew()}>
-          <PlusIcon /> New post
-        </Button>
+        canEdit && (
+          <Button size="sm" className="h-9 md:h-8" onClick={() => openNew()}>
+            <PlusIcon /> New post
+          </Button>
+        )
       }
     >
       {showFailed && latestFailed && (
@@ -771,7 +785,9 @@ export default function DashboardPage() {
               })}
             </div>
             <CardDescription>
-              Click a day or time slot to schedule a post there. Drag a scheduled post to move it, or drag a draft onto a date to schedule it.
+              {canEdit
+                ? 'Click a day or time slot to schedule a post there. Drag a scheduled post to move it, or drag a draft onto a date to schedule it.'
+                : "The team's posts. Click one to read it."}
             </CardDescription>
           </CardHeader>
           <CardContent className="postfalcon-calendar">
@@ -783,9 +799,9 @@ export default function DashboardPage() {
               height="auto"
               dayMaxEvents={3}
               nowIndicator
-              editable
+              editable={canEdit}
               eventDurationEditable={false}
-              droppable
+              droppable={canEdit}
               eventAllow={(_, dragged) => (dragged?.extendedProps.post as Post | undefined)?.status === 'scheduled' || !dragged?.extendedProps.post}
               dayCellClassNames={(arg) => (arg.isPast ? ['fc-day-past'] : [])}
               datesSet={(info) => setTitle(info.view.title)}
@@ -805,7 +821,7 @@ export default function DashboardPage() {
               Drafts
               {drafts.length > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">{drafts.length}</span>}
             </CardTitle>
-            <CardDescription>Drag a draft onto the calendar to schedule it.</CardDescription>
+            <CardDescription>{canEdit ? 'Drag a draft onto the calendar to schedule it.' : 'Posts the team is still writing.'}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 xl:grid-cols-1">
@@ -827,7 +843,7 @@ export default function DashboardPage() {
                   key={p.id}
                   data-draft-id={p.id}
                   data-content={p.content}
-                  className="grid cursor-grab gap-2 rounded-lg border bg-card p-3 shadow-xs active:cursor-grabbing"
+                  className={cn('grid gap-2 rounded-lg border bg-card p-3 shadow-xs', canEdit && 'cursor-grab active:cursor-grabbing')}
                 >
                   <div className="flex items-center gap-2">
                     <PlatformBadge platform={p.platform} size="size-5" glyph="size-3" />
@@ -848,18 +864,22 @@ export default function DashboardPage() {
                   <p className="line-clamp-3 text-sm break-words whitespace-pre-wrap">{p.content}</p>
                   <div className="flex items-center gap-1">
                     <span className="flex-1 text-xs text-muted-foreground">Created {new Date(p.created_at).toLocaleDateString()}</span>
-                    <Button variant="ghost" size="sm" className="h-8" onClick={() => openEdit(p)}>
-                      Edit
-                    </Button>
-                    <Button variant="ghost" size="sm" className="h-8 text-destructive hover:text-destructive" onClick={() => deleteDraft(p)}>
-                      Delete
-                    </Button>
+                    {canEdit && (
+                      <>
+                        <Button variant="ghost" size="sm" className="h-8" onClick={() => openEdit(p)}>
+                          Edit
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-8 text-destructive hover:text-destructive" onClick={() => deleteDraft(p)}>
+                          Delete
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </li>
               ))}
               {draftsQuery.isSuccess && shownDrafts.length === 0 && (
                 <li className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-                  {drafts.length ? 'No drafts match your search.' : 'No drafts. Use New post above to start one.'}
+                  {drafts.length ? 'No drafts match your search.' : canEdit ? 'No drafts. Use New post above to start one.' : 'No drafts.'}
                 </li>
               )}
             </ul>

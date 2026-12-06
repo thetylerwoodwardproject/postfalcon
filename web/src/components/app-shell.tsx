@@ -17,10 +17,11 @@ import {
   SunIcon,
   UsersIcon,
   ShapesIcon,
+  UserCogIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage, getCsrfToken } from '@/lib/api';
-import { useBootstrap, type Bootstrap } from '@/lib/bootstrap';
+import { ROLE_LABELS, roleAtLeast, useBootstrap, type Bootstrap } from '@/lib/bootstrap';
 import { SPA_PATHS } from '@/lib/routes';
 import { connectionIssue } from '@/lib/platforms';
 import { useSocialAccounts } from '@/lib/accounts';
@@ -48,9 +49,12 @@ const MAIN_NAV = [
   { href: '/settings', label: 'Settings', icon: SettingsIcon },
 ];
 
+// Who's on the team and what they may do: managers and admins (routes/team.js).
+const TEAM_NAV = { href: '/team', label: 'Team', icon: UsersIcon };
+
 const ADMIN_NAV = [
   { href: '/admin/overview', label: 'Overview', icon: LayoutDashboardIcon },
-  { href: '/admin/team', label: 'Team', icon: UsersIcon },
+  { href: '/admin/team', label: 'Members', icon: UserCogIcon },
   { href: '/admin/platforms', label: 'Platforms', icon: ShapesIcon },
   { href: '/admin/settings', label: 'Settings', icon: SlidersHorizontalIcon },
   { href: '/admin/activity', label: 'Activity', icon: ActivityIcon },
@@ -151,7 +155,10 @@ function UserMenu({ boot, onNavigate }: { boot: Bootstrap; onNavigate?: () => vo
         <ChevronsUpDownIcon className="ml-auto" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
-        <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{boot.user.email}</DropdownMenuLabel>
+        <DropdownMenuLabel className="grid font-normal text-muted-foreground">
+          <span className="truncate">{boot.user.email}</span>
+          <span className="text-xs">{ROLE_LABELS[boot.user.role]}</span>
+        </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <AppLink href="/settings" onClick={onNavigate}>
@@ -204,6 +211,7 @@ function SidebarContent({ boot, onNavigate }: { boot: Bootstrap; onNavigate?: ()
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2">
         <nav className="grid gap-0.5" aria-label="Main">
           {MAIN_NAV.map(navLink)}
+          {roleAtLeast(boot.user.role, 'manager') && navLink(TEAM_NAV)}
         </nav>
 
         {boot.user.isAdmin && (

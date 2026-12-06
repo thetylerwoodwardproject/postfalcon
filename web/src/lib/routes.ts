@@ -7,6 +7,7 @@ export const SPA_PATHS = new Set([
   '/settings',
   '/accounts',
   '/analytics',
+  '/team',
   '/admin/overview',
   '/admin/team',
   '/admin/platforms',

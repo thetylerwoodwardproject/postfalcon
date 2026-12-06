@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { useCan } from '@/lib/bootstrap';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
@@ -377,6 +378,7 @@ function DeleteAccountCard({ boot }: { boot: Bootstrap }) {
 }
 
 export default function SettingsPage() {
+  const canManage = useCan('manager');
   const { data: boot } = useBootstrap();
 
   return (
@@ -386,7 +388,7 @@ export default function SettingsPage() {
           <AccountCard boot={boot} />
           <AppearanceCard />
           <ApiAccessCard />
-          <WebhooksCard />
+          {canManage && <WebhooksCard />}
           <PasswordCard boot={boot} />
           <DeleteAccountCard boot={boot} />
         </>

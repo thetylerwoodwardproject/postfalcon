@@ -13,7 +13,8 @@ import {
 // The React stand-in for public/common.js's confirmDialog(): `await confirm(message, opts)`
 // resolves true or false. Never a native confirm() (a product rule, see CLAUDE.md).
 
-type ConfirmOptions = { title?: string; confirmText?: string; cancelText?: string; destructive?: boolean };
+// cancelText: null shows only the confirm button, for a message that just needs closing.
+type ConfirmOptions = { title?: string; confirmText?: string; cancelText?: string | null; destructive?: boolean };
 type ConfirmFn = (message: string, options?: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<ConfirmFn | null>(null);
@@ -47,7 +48,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <AlertDialogDescription className="whitespace-pre-line break-words">{message}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{options.cancelText ?? 'Cancel'}</AlertDialogCancel>
+            {options.cancelText !== null && <AlertDialogCancel>{options.cancelText ?? 'Cancel'}</AlertDialogCancel>}
             <AlertDialogAction variant={options.destructive ? 'destructive' : 'default'} onClick={() => settle(true)}>
               {options.confirmText ?? 'Confirm'}
             </AlertDialogAction>

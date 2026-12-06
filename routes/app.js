@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { roleOf } from '../lib/roles.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.js';
 import { connectablePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
@@ -36,6 +37,9 @@ router.get(
         email: u.email,
         emailVerified: Boolean(u.email_verified_at),
         isAdmin: Boolean(u.is_admin),
+        // Team role (lib/roles.js): viewer, editor, manager or admin. The UI hides what it can't
+        // do; the server enforces it.
+        role: roleOf(u),
         createdAt: u.created_at,
         hasPassword: Boolean(u.has_password),
         hasGoogle: Boolean(u.has_google),

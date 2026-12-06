@@ -8,6 +8,7 @@ export type Bootstrap = {
     email: string;
     emailVerified: boolean;
     isAdmin: boolean;
+    role: Role;
     createdAt: string;
     hasPassword: boolean;
     hasGoogle: boolean;
@@ -17,6 +18,23 @@ export type Bootstrap = {
   domain: string | null;
   emailEnabled: boolean;
 };
+
+// Team roles (lib/roles.js on the server, which enforces them; the UI only hides what a role
+// can't use). viewer reads; editor writes posts; manager also connects accounts, webhooks and
+// manages editors/viewers; admin does everything.
+export type Role = 'viewer' | 'editor' | 'manager' | 'admin';
+export const ROLE_LABELS: Record<Role, string> = { viewer: 'Viewer', editor: 'Editor', manager: 'Manager', admin: 'Admin' };
+const RANK: Record<Role, number> = { viewer: 0, editor: 1, manager: 2, admin: 3 };
+
+export function roleAtLeast(role: Role | undefined, min: Role) {
+  return role !== undefined && RANK[role] >= RANK[min];
+}
+
+/** Whether the signed-in person's role is at least `min` (false until startup data loads). */
+export function useCan(min: Role) {
+  const { data } = useBootstrap();
+  return roleAtLeast(data?.user.role, min);
+}
 
 export function useBootstrap() {
   return useQuery({ queryKey: ['bootstrap'], queryFn: () => api<Bootstrap>('/api/app/bootstrap'), staleTime: Infinity });
