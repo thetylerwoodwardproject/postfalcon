@@ -2,8 +2,6 @@ import cron from 'node-cron';
 import path from 'node:path';
 import { pool } from './db/pool.js';
 import { copyMedia, mediaUrl } from './lib/storage.js';
-import { canUsePlatform, billingConfigured } from './lib/billing.js';
-import { reconcileSubscriptions } from './lib/billingSync.js';
 import { markSchedulerStarted, markSchedulerTick } from './lib/schedulerHeartbeat.js';
 import { runBackup } from './lib/backup.js';
 import { checkAlerts } from './lib/alerts.js';
@@ -90,7 +88,7 @@ async function sendPost(post) {
   return null;
 }
 
-// A due post that isn't attempted at all (lapsed plan, platform switched off): marked failed
+// A due post that isn't attempted at all (suspended account, platform switched off): marked failed
 // with the reason, and reported to the user's post.failed webhooks like any other failure.
 async function failWithoutSending(post, message) {
   await pool.query(`UPDATE posts SET status = 'failed', error_message = $2 WHERE id = $1`, [post.id, message]);
@@ -103,7 +101,7 @@ export async function processDuePosts() {
   const { rows: due } = await pool.query(`
     SELECT posts.*, social_accounts.platform, social_accounts.access_token, social_accounts.refresh_token,
            social_accounts.token_expires_at, social_accounts.metadata, social_accounts.external_account_id,
-           users.plan_status AS user_plan_status, users.suspended_at AS user_suspended_at
+           users.suspended_at AS user_suspended_at
     FROM posts
     JOIN social_accounts ON social_accounts.id = posts.social_account_id
     JOIN users ON users.id = posts.user_id
@@ -126,20 +124,9 @@ export async function processDuePosts() {
   }
 
   for (const post of due) {
-    // An admin suspended the account (Admin -> Customers): nothing of theirs goes out.
+    // An admin suspended the account (Admin -> Team): nothing of theirs goes out.
     if (post.user_suspended_at) {
       await failWithoutSending(post, 'Not published: this account is suspended. Contact the site admin.');
-      continue;
-    }
-    // Publishing to anything but the free platforms (lib/billing.js FREE_PLATFORMS) is what a
-    // plan pays for. Such posts queued (or recurring) before a trial or subscription lapsed fail
-    // here instead of going out for free, and a recurring one stops cloning itself. The user can
-    // retry them once they've reactivated.
-    if (!canUsePlatform({ plan_status: post.user_plan_status }, post.platform)) {
-      await failWithoutSending(
-        post,
-        'Not published: your Postfalcon trial or subscription has ended. Reactivate at /pricing, then retry this post.'
-      );
       continue;
     }
     // A platform switched off on the admin Platforms page doesn't publish either.
@@ -380,18 +367,7 @@ export function startScheduler() {
       .catch((err) => logger.error({ err }, 'database backup failed'));
   });
 
-  // Nightly billing safety net: corrects any account whose plan drifted from Stripe because a
-  // webhook was missed (lib/billingSync.js). Skipped entirely when billing isn't configured.
-  cron.schedule('45 4 * * *', () => {
-    if (!billingConfigured()) return;
-    reconcileSubscriptions()
-      .then(({ checked, corrected, failed }) => {
-        logger.info({ checked, corrected, failed }, 'billing reconciliation');
-      })
-      .catch((err) => logger.error({ err }, 'billing reconciliation error'));
-  });
-
   logger.info(
-    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, admin alerts, backups and billing reconciliation run on their own schedules.'
+    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, admin alerts and backups run on their own schedules.'
   );
 }

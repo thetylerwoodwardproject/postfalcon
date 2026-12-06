@@ -1,7 +1,7 @@
 ---
 title: "How to Schedule Posts on Mastodon"
 slug: how-to-schedule-posts-on-mastodon
-description: "Schedule Mastodon posts on any instance: connect with your instance's own login, write with alt text and hashtags that work, and send the same post to Bluesky too. Free on Postfalcon."
+description: "Schedule Mastodon posts on any instance: connect with your instance's own login, write with alt text and hashtags that work, and send the same post to Bluesky too."
 date: 2026-11-25
 author: nathan
 tags: ["Guides", "Platforms"]
@@ -11,7 +11,7 @@ heroGradient: ["#563acc", "#8c8dff"]
 Mastodon has no algorithm deciding when people see your posts: they show up in followers'
 timelines in the order they're posted. That makes timing matter, and it's why scheduling helps.
 Write when you have time, publish when your followers are awake. Here's how to do it with
-Postfalcon. Scheduling to Mastodon is free on postfalcon.co, with no card needed.
+Postfalcon.
 
 ## Connect your Mastodon account
 
@@ -65,8 +65,7 @@ separately and tells you if one is over. See
 
 ## What it costs
 
-Mastodon, Bluesky and Telegram are free on postfalcon.co for up to 5 accounts across the three,
-including cross-posting and repeating posts. Postfalcon is open source too, so if you'd rather
-[host it yourself](https://github.com/postfalcon/postfalcon) (some instance admins do), you can.
+Nothing. Postfalcon is open source and runs on your own server, with every feature included
+and no limits on accounts or posts.
 
 [Start scheduling Mastodon posts →](/signup)

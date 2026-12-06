@@ -1,15 +1,12 @@
-const signupPlan = new URLSearchParams(location.search).get('plan');
 const signupForm = document.getElementById('signup-form');
 // Set by routes/pages.js only when the page's ?invite= link is still usable.
 const signupInvite = signupForm?.dataset.invite || '';
 
-// Carry ?plan= (a plan picked on /pricing before signing up, so it still lands on checkout)
-// and ?invite= (invite-only sign-ups) through to Google sign-in too — routes/auth.js's
-// /google start route reads them off the query string and stashes them in the session.
+// Carry ?invite= (invite-only sign-ups) through to Google sign-in too: routes/auth.js's
+// /google start route reads it off the query string and stashes it in the session.
 const googleLink = document.getElementById('google-signup-link');
-if (googleLink && (signupPlan || signupInvite)) {
+if (googleLink && signupInvite) {
   const params = new URLSearchParams();
-  if (signupPlan) params.set('plan', signupPlan);
   if (signupInvite) params.set('invite', signupInvite);
   googleLink.href = `${googleLink.pathname}?${params}`;
 }
@@ -44,8 +41,7 @@ signupForm?.addEventListener('submit', async (e) => {
       return;
     }
 
-    // Log the new user straight in so they can pick a plan and add a card without a
-    // second form. If that fails for any reason, fall back to the login page.
+    // Log the new user straight in. If that fails for any reason, fall back to the login page.
     button.textContent = 'Creating your account…';
     const loginRes = await fetch('/api/auth/login', {
       method: 'POST',
@@ -54,8 +50,7 @@ signupForm?.addEventListener('submit', async (e) => {
     });
 
     if (loginRes.ok) {
-      // A plan picked on /pricing goes on to Checkout; otherwise straight in, on the free plan.
-      window.location.href = signupPlan ? `/pricing?start=${encodeURIComponent(signupPlan)}` : '/dashboard';
+      window.location.href = '/dashboard';
     } else {
       window.location.href = '/login';
     }

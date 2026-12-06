@@ -56,9 +56,3 @@ Pass an array of account IDs instead of a single `social_account_id`, and the re
 back as `{ "crosspost_group_id": "...", "posts": [...] }` — one object per channel. A
 single-channel request is unaffected and still returns a bare post object, so existing
 integrations don't need to change.
-
-## A note on plan limits
-
-Cross-posting is included on every Postfalcon plan — it isn't gated behind a higher tier. What
-does vary by plan is how many channels you can have connected at once; see the
-[pricing page](/pricing) for the current limits on each plan.

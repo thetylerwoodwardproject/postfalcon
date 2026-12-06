@@ -41,17 +41,13 @@ import pagesRouter from './routes/pages.js';
 import blogRouter from './routes/blog.js';
 import { isBlogEnabled } from './lib/blog.js';
 import { readInstanceSettings, resolveSettings, DEFAULT_SITE_NAME } from './lib/instanceSettings.js';
-import { billingConfigured } from './lib/billing.js';
 import { envConfigured } from './lib/config.js';
 import analyticsRouter from './routes/analytics.js';
 import adminRouter from './routes/admin.js';
-import billingRouter from './routes/billing.js';
-import billingWebhookRouter from './routes/billingWebhook.js';
 import webhooksRouter from './routes/webhooks.js';
 import { requireAuth, requireAdmin } from './middleware/auth.js';
 import { webAppAssets } from './lib/webApp.js';
 import appRouter from './routes/app.js';
-import { requireCapability } from './middleware/planLimit.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 
 dotenv.config();
@@ -147,19 +143,13 @@ app.use('/app-assets', webAppAssets());
 // (lib/storage.js), otherwise falls through to the 404 handler as before.
 app.use('/uploads', uploadsRouter);
 
-// Stripe webhook needs the raw request body for signature verification, so it's mounted
-// ahead of express.json() (and ahead of csrfProtection — it authenticates by signature,
-// not a cookie/session).
-app.use('/api/billing/webhook', express.raw({ type: 'application/json' }), billingWebhookRouter);
-
-// Same reasoning as the webhook above, minus the signature check: the analytics proxy just
-// relays whatever the tracking script sends, so it forwards the exact raw bytes rather than
-// parsing and re-serializing JSON. Also ahead of csrfProtection — it's not under /api and
-// isn't cookie/session-authenticated at all.
+// The analytics proxy relays whatever the tracking script sends, so it forwards the exact raw
+// bytes rather than parsing and re-serializing JSON: mounted ahead of express.json(), and
+// ahead of csrfProtection since it's not under /api and isn't cookie/session-authenticated.
 app.use('/stats', express.raw({ type: '*/*', limit: '256kb' }), analyticsRouter);
 
 // Meta's Threads uninstall / data-deletion callbacks: server-to-server form POSTs carrying a
-// signed_request HMAC'd with the app secret, so (like the Stripe webhook) ahead of
+// signed_request HMAC'd with the app secret, so ahead of
 // csrfProtection and with no session auth. See routes/metaCallbacks.js.
 app.use('/api/meta', express.urlencoded({ extended: false, limit: '16kb' }), metaCallbacksRouter);
 
@@ -182,8 +172,6 @@ app.use(passport.session());
 // For the server-rendered (public and auth) pages; the React app gets the same from
 // /api/app/bootstrap.
 app.use((req, res, next) => {
-  // False in self-hosted mode (no Stripe key): views drop pricing, trial and billing UI.
-  res.locals.billingEnabled = billingConfigured();
   // Hides "Continue with Google" on login/signup when this instance has no Google OAuth app.
   res.locals.googleSignIn = envConfigured('GOOGLE_CLIENT_ID');
   next();
@@ -296,14 +284,13 @@ app.use('/api/threads', requireAuth, platformGate('threads'), threadsRouter);
 app.use('/api/pinterest', requireAuth, platformGate('pinterest'), pinterestRouter);
 app.use('/api/linkedin', requireAuth, platformGate('linkedin'), linkedinRouter);
 app.use('/api/x', requireAuth, platformGate('x'), xRouter);
-app.use('/api/billing', requireAuth, billingRouter);
 app.use('/api/onboarding', requireAuth, onboardingRouter);
 app.use('/api/app', requireAuth, appRouter);
 app.use('/api/oauth', oauthSessionRouter);
 app.use('/api/v1/social-accounts', requireAuth, apiLimiter, socialAccountsRouter);
 app.use('/api/v1/posts', requireAuth, apiLimiter, postsRouter);
 app.use('/api/v1/analytics', requireAuth, apiLimiter, postAnalyticsRouter);
-app.use('/api/v1/webhooks', requireAuth, apiLimiter, requireCapability('webhooks'), webhooksRouter);
+app.use('/api/v1/webhooks', requireAuth, apiLimiter, webhooksRouter);
 app.use('/api/admin', requireAdmin, adminRouter);
 
 if (isBlogEnabled()) {

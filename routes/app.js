@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.js';
-import { billingConfigured, planBanner, canUsePlatform } from '../lib/billing.js';
 import { connectablePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
 import { smtpConfigured } from '../lib/config.js';
 import { z } from 'zod';
@@ -45,22 +44,18 @@ router.get(
       logoUrl,
       // Shown under the site name in the sidebar, like a shadcn team switcher's subtitle.
       domain: hostOf(process.env.BASE_URL),
-      billingEnabled: billingConfigured(),
       emailEnabled: smtpConfigured(),
-      planBanner: planBanner(u),
     });
   })
 );
 
-// The Accounts page's connect options (what views/accounts.ejs got from its route): the
-// platforms this server offers, which are switched on, and which this account can't use
-// without a paid plan (the free plan covers only FREE_PLATFORMS).
+// The Accounts page's connect options: the platforms this server offers and which are
+// switched on.
 router.get('/connect-options', (req, res) => {
   const enabledIds = PLATFORM_IDS.filter(isPlatformOffered);
   res.json({
     platforms: connectablePlatforms(),
     enabledIds,
-    lockedIds: enabledIds.filter((id) => !canUsePlatform(req.user, id)),
   });
 });
 

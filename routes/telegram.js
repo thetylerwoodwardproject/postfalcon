@@ -4,7 +4,6 @@ import { pool } from '../db/pool.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logProductEvent } from '../lib/activityLog.js';
-import { atAccountLimit } from '../middleware/planLimit.js';
 
 const router = Router();
 const API_BASE = 'https://api.telegram.org';
@@ -48,17 +47,6 @@ router.post(
 
     const externalId = String(chat.result.id);
     const displayName = chat.result.title || (chat.result.username ? `@${chat.result.username}` : chatId);
-
-    const existing = await pool.query(
-      `SELECT 1 FROM social_accounts WHERE user_id = $1 AND platform = 'telegram' AND external_account_id = $2`,
-      [req.user.id, externalId]
-    );
-    if (existing.rows.length === 0 && (await atAccountLimit(req.user, 'telegram'))) {
-      return res.status(402).json({
-        error: 'plan_limit',
-        message: 'Your plan is at its connected-account limit. Upgrade at /pricing to add more.',
-      });
-    }
 
     const result = await pool.query(
       `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, metadata)

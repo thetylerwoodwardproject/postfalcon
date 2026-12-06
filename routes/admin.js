@@ -7,9 +7,7 @@ import { pool } from '../db/pool.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
-import { billingConfigured, selfHosted, PAID_PLAN_IDS, subscriptionsFor, hasRunningSubscription } from '../lib/billing.js';
-import { reconcileSubscriptions } from '../lib/billingSync.js';
-import { setupChecks, schedulerStatus, publishingHealth, businessMetrics, storageStatus } from '../lib/adminStatus.js';
+import { setupChecks, schedulerStatus, publishingHealth, storageStatus } from '../lib/adminStatus.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import {
   PLATFORMS,
@@ -24,7 +22,7 @@ import { savePlatformSetting, clearPlatformSetting } from '../lib/platformSettin
 import { envConfigured, smtpConfigured } from '../lib/config.js';
 import { createToken } from '../lib/tokens.js';
 import { sendMail, sendTestMail } from '../lib/mailer.js';
-import { deleteUserAccount, BillingUnavailableError } from '../lib/accounts.js';
+import { deleteUserAccount } from '../lib/accounts.js';
 import { listLocalBackups, runBackup, backupDir, deleteBackup } from '../lib/backup.js';
 import { s3Enabled, saveMedia, deleteMedia } from '../lib/storage.js';
 import { listServerErrors } from '../lib/errorLog.js';
@@ -49,12 +47,6 @@ import {
 
 const router = Router();
 
-// POST /users/:id/access: grant (or take away) free access for a review or test login.
-const accessSchema = z.object({
-  grant: z.boolean(),
-  plan: z.enum(PAID_PLAN_IDS).default('pro'),
-});
-
 // POST /users/:id/admin: make someone an admin, or take it away.
 const adminRoleSchema = z.object({ admin: z.boolean() });
 
@@ -76,7 +68,7 @@ const signupModeSchema = z.object({ mode: z.enum(SIGNUP_MODES) });
 const inviteSchema = z.object({ note: z.string().trim().max(200).optional() });
 
 // POST /settings: site name (null = back to the default) and the public website switch
-// ('default' = follow the instance type: on when hosted with Stripe, off when self-hosted).
+// ('default' = off).
 const settingsSchema = z
   .object({
     site_name: z.string().trim().min(1).max(40).nullable().optional(),
@@ -182,41 +174,12 @@ router.get(
   })
 );
 
-// Every account's billing state as Postfalcon holds it (the webhook-maintained copy of Stripe).
-router.get(
-  '/billing',
-  asyncHandler(async (req, res) => {
-    const { email, status } = req.query;
-    await paginatedQuery(req, res, {
-      select: `id, email, plan, plan_status, plan_renews_at, plan_cancels_at, stripe_customer_id, is_admin, created_at`,
-      from: 'users',
-      conditions: [
-        ['email ILIKE ?', email ? `%${email}%` : undefined],
-        ['plan_status = ?', status],
-      ],
-      orderBy: 'created_at DESC',
-    });
-  })
-);
-
-// Runs the nightly billing reconciliation now: re-reads every subscriber from Stripe and
-// corrects any account that has drifted. Returns how many were checked/corrected.
-router.post(
-  '/billing/reconcile',
-  asyncHandler(async (req, res) => {
-    if (!billingConfigured()) {
-      return res.status(503).json({ error: 'billing_unavailable', message: 'Billing is not configured on this server.' });
-    }
-    res.json(await reconcileSubscriptions());
-  })
-);
-
-// Everything on the Overview page in one call. Each part is independent: one failing (Stripe
-// or the bucket unreachable) comes back as { error } instead of failing the whole page.
+// Everything on the Overview page in one call. Each part is independent: one failing (the
+// bucket unreachable, say) comes back as { error } instead of failing the whole page.
 router.get(
   '/overview',
   asyncHandler(async (req, res) => {
-    const parts = { setup: setupChecks, scheduler: schedulerStatus, publishing: publishingHealth, business: businessMetrics, storage: storageStatus };
+    const parts = { setup: setupChecks, scheduler: schedulerStatus, publishing: publishingHealth, storage: storageStatus };
     const entries = await Promise.all(
       Object.entries(parts).map(async ([key, load]) => {
         try {
@@ -309,7 +272,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const { rows } = await pool.query(
-      `SELECT id, email, plan, plan_status, is_admin, suspended_at, created_at FROM users
+      `SELECT id, email, is_admin, suspended_at, created_at FROM users
        WHERE ($1 = '' OR email ILIKE '%' || $1 || '%')
        ORDER BY created_at DESC LIMIT 25`,
       [q]
@@ -318,21 +281,14 @@ router.get(
   })
 );
 
-function stripeDashboardUrl(customerId) {
-  if (!customerId) return null;
-  const test = (process.env.STRIPE_SECRET_KEY || '').includes('_test_');
-  return `https://dashboard.stripe.com/${test ? 'test/' : ''}customers/${customerId}`;
-}
-
-// One customer, for support: account, billing, connected channels, recent posts.
+// One member, for support: account, connected channels, recent posts.
 router.get(
   '/users/:id',
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid id' });
     const { rows } = await pool.query(
-      `SELECT id, email, created_at, email_verified_at, google_id IS NOT NULL AS google_login, is_admin, suspended_at,
-              plan, plan_status, plan_interval, plan_renews_at, plan_cancels_at, stripe_customer_id
+      `SELECT id, email, created_at, email_verified_at, google_id IS NOT NULL AS google_login, is_admin, suspended_at
        FROM users WHERE id = $1`,
       [id]
     );
@@ -354,7 +310,7 @@ router.get(
       pool.query('SELECT created_at, last_used_at FROM api_tokens WHERE user_id = $1', [id]),
     ]);
     res.json({
-      user: { ...user, stripeDashboardUrl: stripeDashboardUrl(user.stripe_customer_id) },
+      user,
       accounts: accounts.rows,
       recentPosts: posts.rows.map((p) => ({ ...p, content: p.content.slice(0, 140) })),
       postCounts: Object.fromEntries(counts.rows.map((r) => [r.status, r.n])),
@@ -439,9 +395,8 @@ async function settingsResponse() {
     logoUrl,
     siteNameDefault: DEFAULT_SITE_NAME,
     publicSite,
-    publicSiteDefault: !selfHosted(),
+    publicSiteDefault: false,
     publicSiteSaved,
-    selfHosted: selfHosted(),
     alertEmails: stored.alert_emails !== 'off',
   };
 }
@@ -637,16 +592,10 @@ router.delete(
     const user = await findUser(req, res);
     if (!user) return;
     if (refuseSelfOrAdmin(req, res, user, 'delete')) return;
-    try {
-      // Recorded against the admin, since the deleted account's own rows go with it.
-      await deleteUserAccount(user.id, {
-        log: req.log,
-        beforeDelete: (email) => logAdminAction(req, req.user.id, 'admin_deleted_account', { email, userId: user.id }),
-      });
-    } catch (err) {
-      if (!(err instanceof BillingUnavailableError)) throw err;
-      return res.status(503).json({ error: 'billing_unavailable', message: `${err.message} Try again in a few minutes.` });
-    }
+    // Recorded against the admin, since the deleted account's own rows go with it.
+    await deleteUserAccount(user.id, {
+      beforeDelete: (email) => logAdminAction(req, req.user.id, 'admin_deleted_account', { email, userId: user.id }),
+    });
     // The same notice as deleting your own account, so nobody's account just disappears.
     await sendMail({
       to: user.email,
@@ -805,41 +754,5 @@ router.post(
   })
 );
 
-// Free access for a review or test login, or taking it away, without SQL on the server. Refused
-// for anyone with a running Stripe subscription: Stripe is the source of truth for them, and the
-// webhook / nightly reconciliation would undo the change anyway.
-router.post(
-  '/users/:id/access',
-  validate(accessSchema),
-  asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid id' });
-    const { rows } = await pool.query('SELECT id, stripe_customer_id FROM users WHERE id = $1', [id]);
-    if (rows.length === 0) return res.status(404).json({ error: 'not found' });
-
-    if (rows[0].stripe_customer_id && billingConfigured()) {
-      if (hasRunningSubscription(await subscriptionsFor(rows[0].stripe_customer_id))) {
-        return res.status(409).json({
-          error: 'has_subscription',
-          message: 'This customer has a Stripe subscription. Change their plan in Stripe instead.',
-        });
-      }
-    }
-
-    const { grant, plan } = req.body;
-    const { rows: updated } = await pool.query(
-      grant
-        ? `UPDATE users SET plan = $2, plan_status = 'active', plan_renews_at = NULL, plan_cancels_at = NULL
-           WHERE id = $1 RETURNING id, email, plan, plan_status`
-        : `UPDATE users SET plan_status = 'canceled', plan_cancels_at = NULL WHERE id = $1
-           RETURNING id, email, plan, plan_status`,
-      grant ? [id, plan] : [id]
-    );
-    await logProductEvent(id, 'admin_access_changed', { grant, plan: grant ? plan : undefined, by: req.user.id }).catch(
-      (err) => req.log.error({ err }, 'failed to record product event')
-    );
-    res.json(updated[0]);
-  })
-);
 
 export default router;

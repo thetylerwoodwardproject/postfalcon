@@ -129,27 +129,6 @@ describe('admin activity endpoints', () => {
   });
 });
 
-describe('admin billing view', () => {
-  it("lists accounts' billing state, filterable by status", async () => {
-    const email = 'admin-billing@example.com';
-    const client = await signupAndLogin(email);
-    await makeAdmin(email);
-    await signupAndLogin('payer@example.com');
-    await pool.query("UPDATE users SET plan = 'pro', plan_status = 'past_due' WHERE email = 'payer@example.com'");
-
-    const res = await client.get('/api/admin/billing').query({ status: 'past_due' });
-    expect(res.status).toBe(200);
-    expect(res.body.rows).toHaveLength(1);
-    expect(res.body.rows[0]).toMatchObject({ email: 'payer@example.com', plan: 'pro', plan_status: 'past_due' });
-  });
-
-  it('is admin-only', async () => {
-    const client = await signupAndLogin('not-admin-billing@example.com');
-    const res = await client.get('/api/admin/billing');
-    expect(res.status).toBe(404);
-  });
-});
-
 // The React sidebar shows the Admin section from the bootstrap's isAdmin.
 describe('admin sidebar link', () => {
   it('tells the app an admin is an admin', async () => {
@@ -182,13 +161,9 @@ describe('admin overview', () => {
     expect((await other.get('/api/admin/overview')).status).toBe(404);
   });
 
-  it('reports setup, scheduler, publishing, business and storage without leaking secrets', async () => {
+  it('reports setup, scheduler, publishing and storage without leaking secrets', async () => {
     const admin = await adminClient('admin-overview@example.com');
     const payer = await signupAndLogin('overview-payer@example.com');
-    await pool.query(
-      `UPDATE users SET stripe_customer_id = 'cus_ov', plan = 'team', plan_status = 'active', plan_interval = 'yearly',
-         plan_renews_at = now() + interval '300 days' WHERE email = 'overview-payer@example.com'`
-    );
     const { rows: acc } = await pool.query(
       `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, needs_reconnect_at, reconnect_reason)
        SELECT id, 'mastodon', '@ov', 'ov-1', 'secret-token', now(), 'token revoked' FROM users WHERE email = 'overview-payer@example.com'
@@ -203,15 +178,14 @@ describe('admin overview', () => {
 
     const res = await admin.get('/api/admin/overview');
     expect(res.status).toBe(200);
-    const { setup, scheduler, publishing, business, storage } = res.body;
+    const { setup, scheduler, publishing, storage } = res.body;
+    expect(res.body.business).toBeUndefined();
 
     expect(Array.isArray(setup.checks)).toBe(true);
     expect(setup.platforms.find((p) => p.name === 'Mastodon').configured).toBe(true);
     expect(scheduler).toMatchObject({ overduePosts: 0 });
     expect(publishing.recentFailures[0]).toMatchObject({ platform: 'mastodon', error_message: 'Mastodon said no' });
     expect(publishing.needsReconnect[0]).toMatchObject({ display_name: '@ov', reconnect_reason: 'token revoked' });
-    expect(business.paying).toBe(1);
-    expect(business.mrrUsd).toBe(32.5); // Team yearly $390 / 12
     expect(storage.local).toBeTruthy();
     expect(storage.bucketQuotaBytes).toBeNull();
     expect(JSON.stringify(res.body)).not.toContain('secret-token');
@@ -264,22 +238,6 @@ describe('admin customers', () => {
     expect((await admin.get('/api/admin/users/999999')).status).toBe(404);
   });
 
-  it('gives and removes free access for a login with no subscription', async () => {
-    const email = 'admin-access@example.com';
-    const admin = await signupAndLogin(email);
-    await makeAdmin(email);
-    await signupAndLogin('reviewer@example.com');
-    const { rows } = await pool.query("SELECT id FROM users WHERE email = 'reviewer@example.com'");
-
-    const granted = await admin.post(`/api/admin/users/${rows[0].id}/access`).send({ grant: true, plan: 'team' });
-    expect(granted.status).toBe(200);
-    expect(granted.body).toMatchObject({ plan: 'team', plan_status: 'active' });
-
-    const revoked = await admin.post(`/api/admin/users/${rows[0].id}/access`).send({ grant: false });
-    expect(revoked.body.plan_status).toBe('canceled');
-
-    expect((await admin.post(`/api/admin/users/${rows[0].id}/access`).send({ grant: 'yes' })).status).toBe(400);
-  });
 
   it('is admin-only', async () => {
     const other = await signupAndLogin('not-admin-cust@example.com');
@@ -452,14 +410,14 @@ describe('first account on a fresh install', () => {
     await pool.query('ALTER TABLE users DISABLE TRIGGER first_user_is_admin');
   });
 
-  it('becomes an admin on the top plan without Stripe; later signups do not', async () => {
+  it('becomes an admin; later signups do not', async () => {
     const owner = await signupAndLogin('owner@example.com');
     await signupAndLogin('second@example.com');
 
-    const { rows } = await pool.query('SELECT email, is_admin, plan, plan_status FROM users ORDER BY id');
+    const { rows } = await pool.query('SELECT email, is_admin FROM users ORDER BY id');
     expect(rows).toEqual([
-      { email: 'owner@example.com', is_admin: true, plan: 'pro', plan_status: 'active' },
-      { email: 'second@example.com', is_admin: false, plan: 'standard', plan_status: 'trialing' },
+      { email: 'owner@example.com', is_admin: true },
+      { email: 'second@example.com', is_admin: false },
     ]);
     expect((await owner.get('/api/admin/users')).status).toBe(200);
   });
@@ -549,7 +507,6 @@ describe('admin instance settings', () => {
     expect(home.headers.location).toBe('/login');
     expect((await request(app).get('/blog')).status).toBe(404);
     const sitemap = await request(app).get('/sitemap.xml');
-    expect(sitemap.text).not.toContain('/pricing</loc>');
     expect(sitemap.text).toContain('/api-docs</loc>');
 
     await admin.post('/api/admin/settings').send({ public_site: 'on' });
@@ -565,18 +522,11 @@ describe('admin instance settings', () => {
     expect(home.text).toContain('curl -fsSL https://postfalcon.co/install.sh | sh');
   });
 
-  it('defaults the public website to off on a self-hosted server and on with Stripe', async () => {
+  it('defaults the public website to off', async () => {
     const admin = await adminClient('admin-public-default@example.com');
     const res = await admin.post('/api/admin/settings').send({ public_site: 'default' });
-    expect(res.body).toMatchObject({ selfHosted: true, publicSite: false, publicSiteDefault: false, publicSiteSaved: false });
+    expect(res.body).toMatchObject({ publicSite: false, publicSiteDefault: false, publicSiteSaved: false });
     expect((await request(app).get('/')).headers.location).toBe('/login');
-
-    process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
-    try {
-      expect((await request(app).get('/')).status).toBe(200);
-    } finally {
-      delete process.env.STRIPE_SECRET_KEY;
-    }
   });
 
   it('validates and is admin-only', async () => {
@@ -1134,20 +1084,6 @@ describe('safeguards', () => {
     await makeAdmin(email);
     return client;
   }
-
-  it('flags a server that sells plans but lost its Stripe key, on Overview and by alert email', async () => {
-    const admin = await adminClient('admin-nokey@example.com');
-    await signupAndLogin('payer@example.com');
-    await pool.query("UPDATE users SET stripe_customer_id = 'cus_payer' WHERE email = 'payer@example.com'");
-
-    const { body } = await admin.get('/api/admin/overview');
-    const check = body.setup.checks.find((c) => c.title.startsWith('STRIPE_SECRET_KEY is missing'));
-    expect(check?.level).toBe('error');
-    expect(body.setup.checks.find((c) => c.title === 'Self-hosted mode: billing is off')).toBeUndefined();
-
-    const { checkAlerts } = await import('../lib/alerts.js');
-    expect((await checkAlerts()).raised).toContain('billing_key_missing');
-  });
 
   it("won't make a password reset link for another admin or for yourself", async () => {
     const admin = await adminClient('admin-resetguard@example.com');

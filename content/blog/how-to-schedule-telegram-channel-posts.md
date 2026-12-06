@@ -1,7 +1,7 @@
 ---
 title: "How to Schedule Posts to a Telegram Channel"
 slug: how-to-schedule-telegram-channel-posts
-description: "Schedule posts to your Telegram channel with a bot: create it with BotFather, make it an admin, and plan posts on a calendar alongside Bluesky and Mastodon. Free on Postfalcon."
+description: "Schedule posts to your Telegram channel with a bot: create it with BotFather, make it an admin, and plan posts on a calendar alongside Bluesky and Mastodon."
 date: 2026-12-02
 author: nathan
 tags: ["Guides", "Platforms"]
@@ -11,7 +11,7 @@ heroGradient: ["#1c93e3", "#5ac8fa"]
 Telegram's own apps can schedule a single message: hold the send button and pick a time. That's
 fine for one post. If you run a channel and plan a week of posts at a time, want to see them on a
 calendar, or post the same thing to Bluesky or Mastodon too, a scheduler is easier. Here's how to
-set one up with Postfalcon. Telegram is free on postfalcon.co, with no card needed.
+set one up with Postfalcon.
 
 ## How it works: a bot posts for you
 
@@ -69,8 +69,7 @@ them in the composer. One post goes to each. See
 
 ## What it costs
 
-Telegram, Bluesky and Mastodon are free on postfalcon.co for up to 5 accounts across the three,
-including cross-posting and repeating posts. Postfalcon is open source as well, if you'd rather
-[run it yourself](https://github.com/postfalcon/postfalcon).
+Nothing. Postfalcon is open source and runs on your own server, with every feature included
+and no limits on accounts or posts.
 
 [Start scheduling Telegram posts →](/signup)

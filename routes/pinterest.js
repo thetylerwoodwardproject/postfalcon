@@ -7,7 +7,6 @@ import { validate } from '../middleware/validate.js';
 import { sanitizeUrl } from '../lib/url.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { logger } from '../lib/logger.js';
-import { atAccountLimit } from '../middleware/planLimit.js';
 import { accessToken, basicAuthHeader, listBoards, pinterestApiBase, sandboxToken } from '../lib/platforms/pinterest.js';
 
 const router = Router();
@@ -105,14 +104,6 @@ router.get(
     const externalId = profile.username;
     const avatarUrl = sanitizeUrl(profile.profile_image);
     const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null;
-
-    const already = await pool.query(
-      `SELECT 1 FROM social_accounts WHERE user_id = $1 AND platform = 'pinterest' AND external_account_id = $2`,
-      [req.user.id, externalId]
-    );
-    if (already.rows.length === 0 && (await atAccountLimit(req.user))) {
-      return res.redirect('/accounts?error=plan_limit');
-    }
 
     const result = await pool.query(
       `INSERT INTO social_accounts

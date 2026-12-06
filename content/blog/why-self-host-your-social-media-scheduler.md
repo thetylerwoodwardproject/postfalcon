@@ -44,12 +44,5 @@ API is paid, and passing that cost on to users didn't sit right with an open sou
 Instead, Postfalcon covers the platforms people actually post to for free — Mastodon, Bluesky,
 Facebook, Instagram, Threads, Telegram, YouTube, and TikTok — with more on the way.
 
-## Don't want to run your own server?
-
-Self-hosting isn't mandatory — Postfalcon is also available as a hosted service with a 7-day
-free trial on every plan, if you'd rather not manage a server yourself. Either way, the
-software underneath is the same: nothing about the hosted version is a different, more
-limited product.
-
-Ready to see it in action? [Compare plans](/pricing) or read how to
+Ready to see it in action? Read how to
 [connect your first account](/blog/connect-your-first-social-account).

@@ -245,18 +245,6 @@ function Banners({ boot }: { boot: Bootstrap }) {
           </Button>
         </div>
       )}
-      {boot.planBanner && (
-        <div className={cn(banner, 'bg-muted/50')}>
-          <span>
-            {boot.planBanner === 'start'
-              ? "You're on the free plan: Mastodon, Bluesky and Telegram. Start a 7-day free trial to add Facebook, Instagram, YouTube, TikTok and more."
-              : 'Your trial or subscription has ended, so only Mastodon, Bluesky and Telegram still publish. Reactivate for the rest.'}
-          </span>
-          <Button size="sm" asChild>
-            <a href="/pricing">{boot.planBanner === 'start' ? 'Choose a plan' : 'Reactivate'}</a>
-          </Button>
-        </div>
-      )}
     </>
   );
 }

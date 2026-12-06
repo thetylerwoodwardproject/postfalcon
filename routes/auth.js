@@ -12,7 +12,7 @@ import { sendMail } from '../lib/mailer.js';
 import { createToken, consumeToken, hashToken } from '../lib/tokens.js';
 import { logAuthEvent } from '../lib/activityLog.js';
 import { signupGate, createUserThroughGate } from '../lib/signups.js';
-import { deleteUserAccount, BillingUnavailableError } from '../lib/accounts.js';
+import { deleteUserAccount } from '../lib/accounts.js';
 
 const router = Router();
 
@@ -64,9 +64,6 @@ router.get(
     }
     const state = crypto.randomBytes(16).toString('hex');
     req.session.googleAuthState = state;
-    // Carried through to the callback so a signup flow (?plan=standard, from /pricing) still
-    // lands on checkout afterward, same as local email/password signup does.
-    req.session.googleAuthPlan = typeof req.query.plan === 'string' ? req.query.plan.slice(0, 40) : null;
     // An invite link (?invite=, from the signup page) for when sign-ups are invite-only; only
     // used if this Google account turns out to be new.
     req.session.googleAuthInvite = typeof req.query.invite === 'string' ? req.query.invite.slice(0, 200) : null;
@@ -89,8 +86,6 @@ router.get(
   authLimiter,
   asyncHandler(async (req, res) => {
     const { code, state } = req.query;
-    const plan = req.session.googleAuthPlan;
-    delete req.session.googleAuthPlan;
     const invite = req.session.googleAuthInvite;
     delete req.session.googleAuthInvite;
     const next = req.session.googleAuthNext;
@@ -179,10 +174,6 @@ router.get(
         email: user.email,
       }).catch((logErr) => req.log.error({ err: logErr }, 'failed to record auth event'));
 
-      if (isNewUser && plan) {
-        // Same as email signup: a picked plan goes on to Checkout.
-        return res.redirect(`/pricing?start=${encodeURIComponent(plan)}`);
-      }
       res.redirect(next || '/dashboard');
     });
   })
@@ -347,25 +338,14 @@ router.post(
       return res.status(401).json({ error: 'password is incorrect' });
     }
 
-    // Stops billing first, and keeps the account if Stripe can't be reached (lib/accounts.js).
-    let email;
-    try {
-      email = await deleteUserAccount(req.user.id, {
-        log: req.log,
-        // Logged before the DELETE: user_id has a real FK to users, so the event row must be
-        // inserted while the account still exists (it's kept afterwards via ON DELETE SET NULL).
-        beforeDelete: (deletedEmail) =>
-          logAuthEvent(req, 'account_deleted', { userId: req.user.id, email: deletedEmail }).catch((logErr) =>
-            req.log.error({ err: logErr }, 'failed to record auth event')
-          ),
-      });
-    } catch (err) {
-      if (!(err instanceof BillingUnavailableError)) throw err;
-      return res.status(503).json({
-        error: 'billing_unavailable',
-        message: "We couldn't cancel your subscription just now, so your account wasn't deleted. Please try again in a few minutes.",
-      });
-    }
+    const email = await deleteUserAccount(req.user.id, {
+      // Logged before the DELETE: user_id has a real FK to users, so the event row must be
+      // inserted while the account still exists (it's kept afterwards via ON DELETE SET NULL).
+      beforeDelete: (deletedEmail) =>
+        logAuthEvent(req, 'account_deleted', { userId: req.user.id, email: deletedEmail }).catch((logErr) =>
+          req.log.error({ err: logErr }, 'failed to record auth event')
+        ),
+    });
 
     await sendMail({
       to: email,

@@ -21,7 +21,7 @@ export default defineConfig({
   },
   server: {
     proxy: Object.fromEntries(
-      ['/api', '/uploads', '/login', '/logout', '/signup', '/pricing', '/oauth', '/style.css', '/csrf.js', '/theme-init.js', '/favicon.svg', '/images']
+      ['/api', '/uploads', '/login', '/logout', '/signup', '/oauth', '/style.css', '/csrf.js', '/theme-init.js', '/favicon.svg', '/images']
         .map((p) => [p, { target: backend, changeOrigin: false }])
     ),
   },

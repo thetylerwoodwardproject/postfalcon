@@ -18,8 +18,8 @@ what to expect.
 ## Where to connect accounts
 
 Log in and open **Accounts** from the sidebar. Every platform Postfalcon supports live has its
-own card with a "Connect" button or a small form. You can connect as many accounts as your
-plan allows, across as many platforms as you like — there's no limit on mixing and matching.
+own card with a "Connect" button or a small form. You can connect as many accounts as you
+like, across as many platforms as you like.
 
 ## OAuth platforms: Mastodon, Facebook, Instagram, Threads, YouTube, TikTok, Pinterest
 
@@ -72,8 +72,6 @@ A failed connection almost always comes down to one of three things:
   connecting again and accept all requested permissions.
 - **Channel/bot admin access** — for Telegram, double-check the bot is actually an admin of
   the channel, not just a member.
-- **Plan limits** — each plan has a cap on connected channels. If you're at the limit,
-  [upgrading your plan](/pricing) unlocks more without needing to disconnect anything.
 
 Once an account shows up on your Accounts page, it's ready to use — head to the
 [dashboard](/dashboard) to compose your first post.

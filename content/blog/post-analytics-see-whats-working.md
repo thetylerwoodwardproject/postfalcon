@@ -53,5 +53,3 @@ The same numbers are available to your MCP-connected agent as a tool call — se
 [giving your AI agent access to your analytics](/blog/ai-agents-and-your-post-analytics) — and
 over the REST API at `GET /api/v1/analytics/summary` for anyone scripting against Postfalcon
 directly (see the [API docs](/api-docs)).
-
-Every plan includes Analytics — it isn't gated behind a higher tier.

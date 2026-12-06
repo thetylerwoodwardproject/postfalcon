@@ -36,9 +36,9 @@ describe('GET /api/app/bootstrap', () => {
     expect(res.body.siteName).toBe('Postfalcon');
     expect(res.body.domain).toBe(new URL(process.env.BASE_URL).host);
     expect(res.body.logoUrl).toBeNull();
-    // The suite runs self-hosted (no Stripe key): no billing, so no plan banner either.
-    expect(res.body.billingEnabled).toBe(false);
-    expect(res.body.planBanner).toBeNull();
+    // Nothing about plans or billing any more.
+    expect(res.body).not.toHaveProperty('billingEnabled');
+    expect(res.body).not.toHaveProperty('planBanner');
   });
 
   it('shows the admin flag to an admin', async () => {
@@ -128,31 +128,17 @@ describe('GET /api/app/link-preview', () => {
 });
 
 describe('GET /api/app/connect-options', () => {
-  it("lists the platforms this server offers, none locked on a self-hosted server", async () => {
+  it("lists the platforms this server offers", async () => {
     const client = await signupAndLogin('connect-options@example.com');
     const res = await client.get('/api/app/connect-options');
     expect(res.status).toBe(200);
     const ids = res.body.platforms.map((p) => p.id);
     expect(ids).toEqual(expect.arrayContaining(['mastodon', 'bluesky', 'telegram', 'youtube', 'tiktok']));
     expect(res.body.enabledIds).toEqual(expect.arrayContaining(['mastodon', 'youtube']));
-    expect(res.body.lockedIds).toEqual([]);
     // Nothing secret in the platform entries: just what the connect buttons need.
     expect(Object.keys(res.body.platforms[0]).sort()).toEqual(
       expect.arrayContaining(['id', 'label', 'color', 'status', 'connect'])
     );
-  });
-
-  it('locks the paid platforms for an account without a plan when billing is on', async () => {
-    const client = await signupAndLogin('connect-options-free@example.com');
-    await pool.query("UPDATE users SET plan_status = 'incomplete' WHERE email = 'connect-options-free@example.com'");
-    process.env.STRIPE_SECRET_KEY = 'sk_test_connect_options';
-    try {
-      const res = await client.get('/api/app/connect-options');
-      expect(res.body.lockedIds).toEqual(expect.arrayContaining(['youtube', 'tiktok']));
-      expect(res.body.lockedIds).not.toContain('mastodon');
-    } finally {
-      delete process.env.STRIPE_SECRET_KEY;
-    }
   });
 
   it('needs a login', async () => {
@@ -221,6 +207,25 @@ describe('serving the React front end', () => {
       expect(res.text).toContain('npm run build');
     } finally {
       process.env.WEB_APP_DIST = dist;
+    }
+  });
+});
+
+// Nothing is sold any more: the old pricing page sends people to sign up, or into the app.
+describe('GET /pricing', () => {
+  it('redirects to sign-up, or to the app when logged in', async () => {
+    const out = await request(app).get('/pricing');
+    expect(out.status).toBe(301);
+    expect(out.headers.location).toBe('/signup');
+    const client = await signupAndLogin('pricing-redirect@example.com');
+    expect((await client.get('/pricing')).headers.location).toBe('/dashboard');
+  });
+
+  it('leaves billing out of the public pages', async () => {
+    for (const path of ['/', '/signup', '/terms', '/privacy', '/api-docs']) {
+      const res = await request(app).get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.text, path).not.toMatch(/\/pricing|free trial|Stripe/i);
     }
   });
 });

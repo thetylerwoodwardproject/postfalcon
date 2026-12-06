@@ -146,7 +146,6 @@ LinkedIn and Threads don't report them (null, not zero).
 |---|---|
 | 401 | Token missing, wrong or revoked. The user makes a new one in Settings -> API access for agents |
 | 400 | Invalid request: the body says which field (e.g. a time in the past) |
-| 402 `plan_limit` / `plan_capability` | The user's plan doesn't allow it (e.g. cross-posting, repeating posts, more accounts) or their trial/subscription has ended. Point them to https://postfalcon.co/pricing |
 | 404 | No such post or account for this user |
 | 429 | Rate limited: wait a minute and retry |
 

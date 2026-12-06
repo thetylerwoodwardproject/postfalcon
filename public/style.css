@@ -20,7 +20,7 @@
   --hover-tint: rgba(0, 0, 0, 0.045);
 
   /* Shared site header — always-dark on every page, so the
-     top bar is identical on the landing page, pricing, docs and the auth screens. */
+     top bar is identical on the landing page, docs and the auth screens. */
   --site-header-bg: #14151c;
   --site-header-fg: #f3f4f6;
   --site-header-dim: #a2a6b2;
@@ -932,74 +932,18 @@ body.dark-canvas .auth-split .auth-card {
   }
 }
 
-.pricing-main {
-  position: relative;
-}
-
 /* loose hand-drawn accent lines, same idea as the landing hero's .home-squig */
 /* Decorative lines live in the open band below the plan cards (footnote + footer area) and
    sit above the cards in z-order, so they're actually visible rather than hidden behind an
    opaque card. */
-.pricing-squig {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  color: var(--home-on-ink-dim);
-}
 
 /* Spread across the page like the landing hero's squiggles — top-left, top-right, and down
    by the footer — rather than bunched together in one spot. Each sits in the margin beside
    the centered hero text or footnote, clear of the plan cards (z-index:1 would draw a line
    straight across a card if it overlapped one, unlike the landing hero's squiggles which sit
    behind everything). */
-.pricing-squig-1 {
-  width: 100px;
-  height: 22px;
-  top: 56px;
-  left: 1%;
-  opacity: 0.32;
-  transform: rotate(-6deg);
-}
 
-.pricing-squig-2 {
-  width: 88px;
-  height: 72px;
-  top: 104px;
-  right: 2%;
-  color: var(--accent);
-  opacity: 0.45;
-  transform: rotate(10deg);
-}
-
-.pricing-squig-3 {
-  width: 224px;
-  height: 42px;
-  bottom: 30px;
-  left: 6%;
-  opacity: 0.3;
-  transform: rotate(2deg);
-}
-
-.pricing-hero {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: calc(var(--space-5) * 1.5) var(--space-5) var(--space-5);
-  text-align: center;
-  /* opt out of the generic card-like `section` styling */
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-.pricing-hero h1 {
-  margin: 0 0 var(--space-4);
-  font-size: var(--home-fs-display);
-  line-height: 1.03;
-  letter-spacing: -0.04em;
-  font-weight: 800;
-}
-
-/* Hand-drawn accent underline under one word of a hero heading — shared by pricing and blog. */
+/* Hand-drawn accent underline under one word of a hero heading — used by the blog. */
 .underline-mark {
   position: relative;
   white-space: nowrap;
@@ -1013,10 +957,6 @@ body.dark-canvas .auth-split .auth-card {
   height: 0.28em;
   color: var(--accent);
   overflow: visible;
-}
-
-.pricing-hero .landing-subhead {
-  margin: 0;
 }
 
 .landing-subhead {
@@ -1075,8 +1015,7 @@ body.dark-canvas .auth-split .auth-card {
   background: var(--home-ink-band);
 }
 
-.home-section--why,
-.home-pricing-teaser {
+.home-section--why {
   background: var(--home-ink);
 }
 
@@ -2273,37 +2212,6 @@ body.dark-canvas .auth-split .auth-card {
   color: #4ade80;
 }
 
-/* ---- pricing: the real plan cards from /pricing, not just a teaser blurb — same kicker/
-   underline-mark/lead recipe as the hero for the heading, widened to fit the card grid ---- */
-.home-pricing-teaser {
-  max-width: 1000px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: var(--space-4);
-}
-
-.home-pricing-teaser .home-h2 {
-  margin-bottom: 0;
-}
-
-.home-pricing-teaser .home-hero-lead {
-  margin: 0;
-}
-
-.home-pricing-teaser .pricing-grid {
-  width: 100%;
-  padding: 0;
-  margin: 0;
-}
-
-.home-pricing-teaser .pricing-footnote {
-  padding: 0;
-  margin: 0 auto;
-}
-
 /* ---- FAQ ---- */
 .home-faq .home-faq-list {
   max-width: 720px;
@@ -2381,7 +2289,7 @@ body.dark-canvas .auth-split .auth-card {
 }
 
 /* ---- final cta ---- */
-/* Same dark canvas + soft accent glow as .home-hero/.pricing-hero/.blog-post-hero, rather than
+/* Same dark canvas + soft accent glow as .home-hero/.blog-post-hero, rather than
    a saturated full-bleed gradient block — the page ends the way it started instead of spiking
    into a jarring bright-purple banner right before the footer. */
 .home-final {
@@ -2455,158 +2363,8 @@ body.dark-canvas .auth-split .auth-card {
   justify-content: center;
 }
 
-.pricing-grid {
-  max-width: 1000px;
-  margin: 0 auto;
-  width: 100%;
-  padding: var(--space-4) var(--space-5) var(--space-5);
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-4);
-  /* stretch so all three cards share the tallest card's height */
-  align-items: stretch;
-  /* opt out of the generic card-like `section` styling — the plan cards are the cards */
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-
-.pricing-card {
-  position: relative;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-5) var(--space-4);
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.pricing-card-featured {
-  border-color: var(--color-primary);
-  border-width: 2px;
-}
-
-.pricing-badge {
-  position: absolute;
-  top: calc(var(--space-3) * -1);
-  left: var(--space-4);
-  background: var(--color-primary);
-  color: var(--color-primary-text);
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 0.2em 0.6em;
-  border-radius: var(--radius-sm);
-}
-
-.pricing-card h2,
-.pricing-card h3 {
-  margin: 0;
-  font-size: 1.2rem;
-}
-
-.pricing-price {
-  margin: 0;
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.pricing-price span {
-  font-size: 0.9rem;
-  font-weight: 400;
-  color: var(--color-text-muted);
-}
-
-.pricing-tagline {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.pricing-channels {
-  margin: 0;
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-  font-size: 0.95rem;
-  color: var(--color-text);
-}
-
-.pricing-channels strong {
-  font-size: 1.15rem;
-  font-weight: 700;
-}
-
-.pricing-features {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  font-size: 0.9rem;
-}
-
-.pricing-features li {
-  padding: 0;
-  border: none;
-  display: grid;
-  grid-template-columns: 1.1em 1fr;
-  gap: var(--space-2);
-  align-items: start;
-  line-height: 1.45;
-}
-
-.pricing-features li::before {
-  content: "✓";
-  color: var(--color-primary);
-  font-weight: 700;
-  line-height: inherit;
-}
-
-.pricing-cta {
-  margin-top: auto;
-  padding-top: var(--space-2);
-}
-
-.pricing-cta > * {
-  width: 100%;
-}
-
-.pricing-footnote {
-  max-width: 700px;
-  margin: 0 auto;
-  padding: var(--space-4) var(--space-5) calc(var(--space-5) * 2);
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-  line-height: 1.6;
-  text-align: center;
-}
-
-.pricing-portal-link {
-  display: inline;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  font: inherit;
-  color: var(--color-primary);
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-@media (max-width: 800px) {
-  .pricing-grid {
-    grid-template-columns: 1fr;
-    max-width: 400px;
-  }
-}
-
 /* ===== Shared committed-dark canvas + calendar-grid backdrop (landing look, on every
-   public / auth page: pricing, api-docs, login, signup, password, 404) ===== */
+   public / auth page: api-docs, login, signup, password, 404) ===== */
 .dark-canvas {
   background: var(--home-ink);
   color: var(--home-on-ink);
@@ -2634,62 +2392,6 @@ body.dark-canvas .auth-split .auth-card {
 .dark-canvas > .landing-footer {
   position: relative;
   z-index: 1;
-}
-
-/* Monthly / Yearly switch above the plan cards (views/partials/pricing-cards.ejs, driven by
-   public/billing-toggle.js). Both pages it's on are committed-dark, hence the --home-* tokens.
-   Without JS there's no data-billing on <html>, so the monthly prices show. */
-.pricing-plans {
-  padding: 0;
-}
-
-.billing-toggle {
-  display: flex;
-  gap: 4px;
-  width: fit-content;
-  margin: 0 auto var(--space-2);
-  padding: 4px;
-  border: 1px solid var(--home-ink-border);
-  border-radius: 999px;
-  background: var(--home-ink-lift);
-}
-
-.billing-toggle-option {
-  border: 0;
-  border-radius: 999px;
-  padding: var(--space-2) var(--space-4);
-  background: transparent;
-  color: var(--home-on-ink-dim);
-  font: inherit;
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-.billing-toggle-option[aria-pressed='true'] {
-  background: var(--accent);
-  color: #fff;
-}
-
-.billing-toggle-save {
-  margin-left: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--accent);
-}
-
-.billing-toggle-option[aria-pressed='true'] .billing-toggle-save {
-  color: inherit;
-}
-
-.pricing-yearly-note {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--home-on-ink-dim);
-}
-
-:root:not([data-billing='yearly']) .billing-yearly,
-:root[data-billing='yearly'] .billing-monthly {
-  display: none;
 }
 
 /* strip the generic card-like `section` chrome so the grid shows through (don't touch
@@ -2738,88 +2440,9 @@ body.dark-canvas .auth-split .auth-card {
   color: var(--home-on-ink-dim);
 }
 
-/* soft accent glow behind the pricing headline, like .home-hero::before. It's wider than a
-   phone, so the page clips it sideways (clip, not hidden, so nothing becomes a scroll box). */
-.pricing-page {
-  overflow-x: clip;
-}
-
-.pricing-page .pricing-hero {
-  position: relative;
-}
-
-.pricing-page .pricing-hero::before {
-  content: "";
-  position: absolute;
-  inset: -45% 0 auto 50%;
-  width: 900px;
-  height: 620px;
-  transform: translateX(-50%);
-  background: radial-gradient(closest-side, rgba(124, 92, 255, 0.16), rgba(124, 92, 255, 0) 70%);
-  pointer-events: none;
-  z-index: -1;
-}
-
-/* Also applied on .landing-home (the landing page's own pricing section reuses these same
-   /pricing card components — see .home-pricing-teaser) so both stay in sync automatically. */
-.pricing-page .pricing-card,
-.landing-home .pricing-card {
-  background: var(--home-ink-lift);
-  border-color: var(--home-ink-border);
-  color: var(--home-on-ink);
-  box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.65);
-}
-
-.pricing-page .pricing-card-featured,
-.landing-home .pricing-card-featured {
-  border-color: var(--accent);
-}
-
-.pricing-page .pricing-badge,
-.landing-home .pricing-badge {
-  background: var(--accent);
-  color: #fff;
-}
-
-.pricing-page .pricing-tagline,
-.pricing-page .pricing-price span,
-.pricing-page .pricing-footnote,
-.landing-home .pricing-tagline,
-.landing-home .pricing-price span,
-.landing-home .pricing-footnote {
-  color: var(--home-on-ink-dim);
-}
-
-.pricing-page .pricing-channels,
-.landing-home .pricing-channels {
-  color: var(--home-on-ink);
-  border-bottom-color: var(--home-ink-border);
-}
-
-.pricing-page .pricing-features li::before,
-.landing-home .pricing-features li::before {
-  color: var(--accent);
-}
-
-.pricing-page .pricing-cta .btn-link,
-.landing-home .pricing-cta .btn-link {
-  background: var(--accent);
-}
-
-.pricing-page .pricing-cta .btn-link:hover,
-.landing-home .pricing-cta .btn-link:hover {
-  background: var(--accent-strong);
-}
-
-.pricing-page .btn-secondary,
 .landing-home .btn-secondary {
   color: var(--home-on-ink-dim);
   border-color: var(--home-ink-border);
-}
-
-.pricing-page .pricing-portal-link,
-.landing-home .pricing-portal-link {
-  color: var(--accent);
 }
 
 .dark-canvas .landing-footer {
@@ -3062,7 +2685,7 @@ body.dark-canvas .auth-split .auth-card {
 }
 
 /* ---- single post: full-bleed colour band, like a proper published article ---- */
-/* Same dark canvas + soft accent glow as .home-hero/.pricing-hero, rather than a flat block
+/* Same dark canvas + soft accent glow as .home-hero, rather than a flat block
    of --accent — reads as part of the site instead of a jarring bright-purple banner. */
 .blog-post-hero {
   position: relative;
@@ -3509,8 +3132,7 @@ body.dark-canvas .auth-split .auth-card {
 }
 
 @media (max-width: 920px) {
-  .home-squig,
-  .pricing-squig {
+  .home-squig {
     display: none;
   }
 }
@@ -3616,14 +3238,6 @@ body.dark-canvas .auth-split .auth-card {
 
   .home-mark-line {
     display: none;
-  }
-
-  .pricing-hero {
-    padding: var(--space-5) var(--space-4) var(--space-4);
-  }
-
-  .pricing-hero h1 {
-    font-size: 2.25rem;
   }
 }
 

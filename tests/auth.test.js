@@ -100,7 +100,6 @@ describe('google sign-in', () => {
 
     const res = await client.get('/api/auth/google/callback').query({ code: 'good-code', state });
     expect(res.status).toBe(302);
-    // No plan picked: straight into the app on the free plan.
     expect(res.headers.location).toBe('/dashboard');
 
     const { rows } = await pool.query('SELECT * FROM users WHERE email = $1', ['new-google-user@example.com']);
@@ -114,16 +113,6 @@ describe('google sign-in', () => {
     expect(me.body.email).toBe('new-google-user@example.com');
   });
 
-  it('carries a ?plan= through to the post-signup redirect', async () => {
-    const client = request.agent(app);
-    const start = await client.get('/api/auth/google').query({ plan: 'team' });
-    const state = new URL(start.headers.location).searchParams.get('state');
-    stubGoogleFetch({ sub: 'google-2', email: 'plan-google-user@example.com', email_verified: true });
-
-    const res = await client.get('/api/auth/google/callback').query({ code: 'good-code', state });
-    expect(res.headers.location).toBe('/pricing?start=team');
-  });
-
   it('links Google to an existing password account matched by email, and logs in as that user', async () => {
     await request(app).post('/api/users').send({ email: 'linkme@example.com', password: 'password123' });
 
@@ -133,7 +122,6 @@ describe('google sign-in', () => {
     stubGoogleFetch({ sub: 'google-3', email: 'linkme@example.com', email_verified: true });
 
     const res = await client.get('/api/auth/google/callback').query({ code: 'good-code', state });
-    // An existing account, not a new one — lands in the app, not back on /pricing.
     expect(res.headers.location).toBe('/dashboard');
 
     const { rows } = await pool.query('SELECT google_id, password_hash FROM users WHERE email = $1', [
