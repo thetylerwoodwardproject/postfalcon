@@ -116,7 +116,7 @@ router.get(
     const upsertResult = await pool.query(
       `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, metadata, avatar_url)
        VALUES ($1, 'mastodon', $2, $3, $4, $5, $6)
-       ON CONFLICT (user_id, platform, external_account_id)
+       ON CONFLICT (platform, external_account_id)
        DO UPDATE SET display_name = EXCLUDED.display_name, access_token = EXCLUDED.access_token, metadata = EXCLUDED.metadata, avatar_url = EXCLUDED.avatar_url
        RETURNING id, (xmax = 0) AS inserted`,
       [

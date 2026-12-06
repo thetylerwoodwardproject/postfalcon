@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { hasRole } from '../lib/roles.js';
 import { requirePageAuth, requireAdmin } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logPageVisit } from '../lib/activityLog.js';
@@ -88,6 +89,9 @@ router.get('/pricing', (req, res) => res.redirect(301, req.isAuthenticated() ? '
 for (const page of ['/dashboard', '/analytics', '/accounts', '/settings']) {
   router.get(page, requirePageAuth, serveWebApp);
 }
+
+// The Team page is for managers and admins (lib/roles.js); anyone else goes to the calendar.
+router.get('/team', requirePageAuth, (req, res, next) => (hasRole(req.user, 'manager') ? serveWebApp(req, res, next) : res.redirect('/dashboard')));
 
 router.get('/admin', requireAdmin, (req, res) => res.redirect('/admin/overview'));
 

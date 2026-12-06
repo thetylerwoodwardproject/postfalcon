@@ -36,7 +36,10 @@ import {
   inviteUrl,
   listInvites,
   revokeInvite,
+  getSignupRole,
+  setSignupRole,
 } from '../lib/signups.js';
+import { MEMBER_ROLES } from '../lib/roles.js';
 import {
   readInstanceSettings,
   resolveSettings,
@@ -64,8 +67,11 @@ const failedPostsQuerySchema = z.object({
 const retrySchema = z.object({ ids: z.array(z.coerce.number().int().positive()).min(1).max(500) });
 
 // POST /signups: who may create an account. POST /invites: a one-time signup link.
-const signupModeSchema = z.object({ mode: z.enum(SIGNUP_MODES) });
-const inviteSchema = z.object({ note: z.string().trim().max(200).optional() });
+const signupModeSchema = z.object({ mode: z.enum(SIGNUP_MODES), role: z.enum(MEMBER_ROLES).optional() });
+const inviteSchema = z.object({
+  note: z.string().trim().max(200).optional(),
+  role: z.enum(MEMBER_ROLES).default('editor'),
+});
 
 // POST /settings: site name (null = back to the default) and the public website switch
 // ('default' = off).
@@ -350,8 +356,8 @@ router.post(
 router.get(
   '/signups',
   asyncHandler(async (req, res) => {
-    const [mode, invites] = await Promise.all([getSignupMode(), listInvites()]);
-    res.json({ mode, invites });
+    const [mode, role, invites] = await Promise.all([getSignupMode(), getSignupRole(), listInvites()]);
+    res.json({ mode, role, invites });
   })
 );
 
@@ -360,10 +366,11 @@ router.post(
   validate(signupModeSchema),
   asyncHandler(async (req, res) => {
     await setSignupMode(req.body.mode, req.user.id);
+    if (req.body.role) await setSignupRole(req.body.role, req.user.id);
     await logProductEvent(req.user.id, 'signup_mode_changed', { mode: req.body.mode }).catch((err) =>
       req.log.error({ err }, 'failed to record product event')
     );
-    res.json({ mode: req.body.mode });
+    res.json({ mode: req.body.mode, role: await getSignupRole() });
   })
 );
 
@@ -371,7 +378,7 @@ router.post(
   '/invites',
   validate(inviteSchema),
   asyncHandler(async (req, res) => {
-    const { invite, token } = await createInvite({ note: req.body.note || null, userId: req.user.id });
+    const { invite, token } = await createInvite({ note: req.body.note || null, role: req.body.role, userId: req.user.id });
     res.status(201).json({ ...invite, url: inviteUrl(token) });
   })
 );

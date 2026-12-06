@@ -141,11 +141,13 @@ describe('tiktok creator info', () => {
     });
   });
 
-  it("404s for another user's TikTok account", async () => {
+  it('404s for a missing TikTok account, and lets a viewer read creator info but not connect', async () => {
     const { accountId } = await loginWithTikTok();
-    const other = await loginNewUser();
-    const res = await other.get(`/api/tiktok/accounts/${accountId}/creator-info`);
-    expect(res.status).toBe(404);
+    const viewer = await loginNewUser();
+    await pool.query("UPDATE users SET role = 'viewer' WHERE id = (SELECT max(id) FROM users)");
+    expect((await viewer.get('/api/tiktok/accounts/999999/creator-info')).status).toBe(404);
+    expect((await viewer.get('/api/tiktok/connect')).status).toBe(403);
+    expect(accountId).toBeTruthy();
   });
 
   it("502s with TikTok's message when the creator can't post", async () => {

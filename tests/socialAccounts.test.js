@@ -26,16 +26,19 @@ describe('social account deletion', () => {
     expect(res.status).toBe(404);
   });
 
-  it("does not allow deleting another user's account", async () => {
+  it("shows the team's accounts to an editor, but only a manager can remove one", async () => {
     const clientA = await loginNewUser();
-    const clientB = await loginNewUser();
     const account = await clientA.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
+    const clientB = await loginNewUser();
+    await pool.query("UPDATE users SET role = 'editor' WHERE id = (SELECT max(id) FROM users)");
 
+    expect((await clientB.get('/api/v1/social-accounts')).body).toHaveLength(1);
     const res = await clientB.delete(`/api/v1/social-accounts/${account.body.id}`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
+    expect(res.body.message).toMatch(/Editor/);
+    expect((await clientA.get('/api/v1/social-accounts')).body).toHaveLength(1);
 
-    const stillThere = await clientA.get('/api/v1/social-accounts');
-    expect(stillThere.body).toHaveLength(1);
+    expect((await clientA.delete(`/api/v1/social-accounts/${account.body.id}`)).status).toBe(204);
   });
 
   it('deletes the account, cascades its posts, and cleans up uploaded media', async () => {

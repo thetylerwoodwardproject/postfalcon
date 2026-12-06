@@ -87,23 +87,26 @@ describe('posts', () => {
     expect(res.status).toBe(400);
   });
 
-  it('rejects posting against a social account owned by another user', async () => {
+  it("posts to an account a teammate connected (accounts are the team's)", async () => {
     const clientA = await loginNewUser();
     const clientB = await loginNewUser();
     const accountA = await clientA.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
 
-    const res = await clientB.post('/api/v1/posts').send({ social_account_id: accountA.body.id, content: 'sneaky' });
-    expect(res.status).toBe(400);
+    const res = await clientB.post('/api/v1/posts').send({ social_account_id: accountA.body.id, content: 'team post' });
+    expect(res.status).toBe(201);
+    expect((await clientB.post('/api/v1/posts').send({ social_account_id: 999999, content: 'x' })).status).toBe(400);
   });
 
-  it('does not allow reading another user\'s post by id', async () => {
+  it("reads a teammate's post by id, and 404s a missing one", async () => {
     const clientA = await loginNewUser();
     const clientB = await loginNewUser();
     const account = await clientA.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
-    const post = await clientA.post('/api/v1/posts').send({ social_account_id: account.body.id, content: 'private' });
+    const post = await clientA.post('/api/v1/posts').send({ social_account_id: account.body.id, content: 'shared' });
 
     const res = await clientB.get(`/api/v1/posts/${post.body.id}`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.body.content).toBe('shared');
+    expect((await clientB.get('/api/v1/posts/999999')).status).toBe(404);
   });
 
   it('deletes a post', async () => {
@@ -326,17 +329,17 @@ describe('editing posts', () => {
     expect(res.status).toBe(404);
   });
 
-  it("does not allow editing another user's post", async () => {
+  it("lets a teammate edit a post, keeping who wrote it", async () => {
     const clientA = await loginNewUser();
     const clientB = await loginNewUser();
     const account = await clientA.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
-    const post = await clientA.post('/api/v1/posts').send({ social_account_id: account.body.id, content: 'mine' });
+    const post = await clientA.post('/api/v1/posts').send({ social_account_id: account.body.id, content: 'draft' });
 
-    const res = await clientB.patch(`/api/v1/posts/${post.body.id}`).send({ content: 'hijacked' });
-    expect(res.status).toBe(404);
-
-    const stillOriginal = await clientA.get(`/api/v1/posts/${post.body.id}`);
-    expect(stillOriginal.body.content).toBe('mine');
+    const res = await clientB.patch(`/api/v1/posts/${post.body.id}`).send({ content: 'edited by B' });
+    expect(res.status).toBe(200);
+    expect(res.body.content).toBe('edited by B');
+    expect(res.body.user_id).toBe(post.body.user_id);
+    expect((await clientB.patch('/api/v1/posts/999999').send({ content: 'x' })).status).toBe(404);
   });
 });
 
@@ -394,14 +397,11 @@ describe('cross-posting', () => {
   it('rejects an unknown channel in the array', async () => {
     const client = await loginNewUser();
     const a = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
-    const other = await loginNewUser();
-    const foreign = await other.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@x' });
-
     const res = await client.post('/api/v1/posts').send({
-      social_account_ids: [a.body.id, foreign.body.id],
-      content: 'partly sneaky',
+      social_account_ids: [a.body.id, 999999],
+      content: 'partly unknown',
     });
-    // The foreign id is silently dropped; the owned one still goes through.
+    // The unknown id is silently dropped; the real one still goes through.
     expect(res.status).toBe(201);
     expect(res.body.social_account_id).toBe(a.body.id);
   });
@@ -674,7 +674,7 @@ describe('editing post media', () => {
     expect(after.body.media).toHaveLength(1);
   });
 
-  it("refuses to change media on a published post, and 404s someone else's post", async () => {
+  it('refuses to change media on a published post, and 404s a missing one', async () => {
     const client = await loginNewUser();
     const post = await draftWithImage(client);
     await pool.query("UPDATE posts SET status = 'posted' WHERE id = $1", [post.id]);
@@ -686,11 +686,10 @@ describe('editing post media', () => {
     expect(remove.status).toBe(409);
 
     const before = fs.readdirSync(uploadDir).length;
-    const other = await loginNewUser();
-    const res = await other.post(`/api/v1/posts/${post.id}/media`).attach('media', Buffer.from('x'), 'b.jpg');
+    const res = await client.post('/api/v1/posts/999999/media').attach('media', Buffer.from('x'), 'b.jpg');
     expect(res.status).toBe(404);
     expect(fs.readdirSync(uploadDir).length).toBe(before);
-    expect((await other.delete(`/api/v1/posts/${post.id}/media/${post.media[0].id}`)).status).toBe(404);
+    expect((await client.delete(`/api/v1/posts/999999/media/${post.media[0].id}`)).status).toBe(404);
   });
 
   it('updates alt text on one media item', async () => {
@@ -735,8 +734,7 @@ describe('editing post media', () => {
     for (const media_ids of [[a, b], [a, a, b], [a, b, c + 999]]) {
       expect((await client.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids })).status).toBe(400);
     }
-    const other = await loginNewUser();
-    expect((await other.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids: [a, b, c] })).status).toBe(404);
+    expect((await client.put('/api/v1/posts/999999/media/order').send({ media_ids: [a, b, c] })).status).toBe(404);
     await pool.query("UPDATE posts SET status = 'posted' WHERE id = $1", [post.id]);
     expect((await client.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids: [a, b, c] })).status).toBe(409);
   });

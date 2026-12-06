@@ -225,12 +225,13 @@ router.get(
   '/',
   asyncHandler(async (req, res) => {
     const { status, social_account_id } = req.query;
-    const params = [req.user.id];
+    // The team's posts: everyone on the server works on the same calendar (lib/roles.js).
+    const params = [];
     let query = `
       SELECT posts.*, social_accounts.platform, social_accounts.display_name AS account_display_name
       FROM posts
       JOIN social_accounts ON social_accounts.id = posts.social_account_id
-      WHERE posts.user_id = $1
+      WHERE TRUE
     `;
     if (status) {
       const statuses = String(status)
@@ -260,7 +261,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const id = parseId(req, res);
     if (id === null) return;
-    const result = await pool.query('SELECT * FROM posts WHERE id = $1 AND user_id = $2', [id, req.user.id]);
+    const result = await pool.query('SELECT * FROM posts WHERE id = $1', [id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
     const [post] = await attachMedia(result.rows);
     res.json(post);
@@ -290,8 +291,8 @@ router.post(
 
     const requestedIds = [...new Set(social_account_ids ?? [social_account_id])];
     const owned = await pool.query(
-      'SELECT id, platform FROM social_accounts WHERE id = ANY($1) AND user_id = $2',
-      [requestedIds, req.user.id]
+      'SELECT id, platform FROM social_accounts WHERE id = ANY($1)',
+      [requestedIds]
     );
     const targetIds = owned.rows.map((r) => r.id);
     const platformById = new Map(owned.rows.map((r) => [r.id, r.platform]));
@@ -395,10 +396,10 @@ router.patch(
       fields.push(`platform_options = platform_options || $${i++}::jsonb`);
       values.push(optionUpdates);
     }
-    values.push(id, req.user.id);
+    values.push(id);
 
     const result = await pool.query(
-      `UPDATE posts SET ${fields.join(', ')} WHERE id = $${i} AND user_id = $${i + 1} RETURNING *`,
+      `UPDATE posts SET ${fields.join(', ')} WHERE id = $${i} RETURNING *`,
       values
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
@@ -417,10 +418,10 @@ router.patch(
   })
 );
 
-// Loads the caller's post for a media change: 404 for someone else's or a missing one, 409 once
+// Loads the team's post for a media change: 404 for a missing one, 409 once
 // the scheduler has it. Sends the response itself and returns null when the change can't go ahead.
 async function editablePost(req, res, id) {
-  const { rows } = await pool.query('SELECT id, status FROM posts WHERE id = $1 AND user_id = $2', [id, req.user.id]);
+  const { rows } = await pool.query('SELECT id, status FROM posts WHERE id = $1', [id]);
   if (rows.length === 0) {
     res.status(404).json({ error: 'not found' });
     return null;
@@ -560,10 +561,7 @@ router.delete(
 
     const mediaRows = await pool.query('SELECT url FROM post_media WHERE post_id = $1', [id]);
 
-    const result = await pool.query('DELETE FROM posts WHERE id = $1 AND user_id = $2 RETURNING id', [
-      id,
-      req.user.id,
-    ]);
+    const result = await pool.query('DELETE FROM posts WHERE id = $1 RETURNING id', [id]);
     if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
 
     await Promise.all(

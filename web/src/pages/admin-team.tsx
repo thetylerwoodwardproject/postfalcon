@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronRightIcon, CopyIcon } from 'lucide-react';
+import { ChevronRightIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorMessage } from '@/lib/api';
 import { AppShell } from '@/components/app-shell';
 import { useConfirm } from '@/components/confirm';
-import { Bad, DataTable, day, EmptyRow, Field, FilterBar, td, tdNowrap, when } from '@/components/admin';
+import { Bad, DataTable, day, EmptyRow, Field, FilterBar, LinkField, td, tdNowrap, when } from '@/components/admin';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -14,9 +14,9 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Separator } from '@/components/ui/separator';
 
-// Admin -> Team (was Customers; the React version of views/admin-customers.ejs): find a member,
-// their details and account actions, and who may sign up (routes/admin.js /api/admin/users*,
-// /api/admin/signups, /api/admin/invites).
+// Admin -> Members (was Customers, then Team): find a member, their details and account actions,
+// and who may sign up (routes/admin.js /api/admin/users*, /api/admin/signups). Roles and invite
+// links live on the Team page (pages/team.tsx), which managers use too.
 
 type UserRow = { id: number; email: string; is_admin: boolean; suspended_at: string | null; created_at: string };
 type Customer = {
@@ -29,34 +29,7 @@ type Customer = {
   postCounts: Record<string, number>;
   apiToken: { created_at: string; last_used_at: string | null } | null;
 };
-type Invite = { id: number; note: string | null; created_at: string; expires_at: string; used_at: string | null; used_by_email: string | null };
-type Signups = { mode: 'open' | 'invite' | 'closed'; invites: Invite[] };
-
-// A link made for the admin to pass on (invite, password reset), shown once with a Copy button.
-function LinkField({ id, label, value }: { id: string; label: string; value: string }) {
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.select(), [value]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success('Link copied.');
-    } catch {
-      input.current?.select();
-      toast.warning('Select the link and copy it with Ctrl+C.');
-    }
-  };
-  return (
-    <div className="grid gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex gap-2">
-        <Input ref={input} id={id} value={value} readOnly className="font-mono" onFocus={(e) => e.currentTarget.select()} />
-        <Button type="button" variant="outline" onClick={copy}>
-          <CopyIcon /> Copy
-        </Button>
-      </div>
-    </div>
-  );
-}
+type Signups = { mode: 'open' | 'invite' | 'closed'; role: 'viewer' | 'editor' | 'manager'; invites: unknown[] };
 
 function SearchCard({ onOpen, selectedId }: { onOpen: (id: number) => void; selectedId: number | null }) {
   const [input, setInput] = useState('');
@@ -116,17 +89,18 @@ function SearchCard({ onOpen, selectedId }: { onOpen: (id: number) => void; sele
 
 function SignupsCard() {
   const qc = useQueryClient();
-  const confirm = useConfirm();
   const { data } = useQuery({ queryKey: ['admin', 'signups'], queryFn: () => api<Signups>('/api/admin/signups') });
   const [mode, setMode] = useState<Signups['mode'] | ''>('');
-  const [note, setNote] = useState('');
-  const [created, setCreated] = useState('');
+  const [role, setRole] = useState<Signups['role'] | ''>('');
   useEffect(() => {
-    if (data) setMode(data.mode);
+    if (data) {
+      setMode(data.mode);
+      setRole(data.role);
+    }
   }, [data]);
 
-  const saveMode = useMutation({
-    mutationFn: () => api<{ mode: Signups['mode'] }>('/api/admin/signups', { method: 'POST', json: { mode } }),
+  const save = useMutation({
+    mutationFn: () => api<Signups>('/api/admin/signups', { method: 'POST', json: { mode, role } }),
     onSuccess: ({ mode }) => {
       const labels = { open: 'Anyone can sign up.', invite: 'Sign-ups need an invite link.', closed: 'Sign-ups are closed.' };
       toast.success(labels[mode]);
@@ -135,89 +109,41 @@ function SignupsCard() {
     onError: (err) => toast.error(errorMessage(err)),
   });
 
-  const createInvite = useMutation({
-    mutationFn: () => api<{ url: string }>('/api/admin/invites', { method: 'POST', json: { note: note.trim() || undefined } }),
-    onSuccess: (invite) => {
-      setCreated(invite.url);
-      setNote('');
-      qc.invalidateQueries({ queryKey: ['admin', 'signups'] });
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  });
-
-  const revoke = async (id: number) => {
-    if (!(await confirm('Revoke this invite link? Nobody will be able to sign up with it.', { confirmText: 'Revoke', destructive: true }))) return;
-    try {
-      await api(`/api/admin/invites/${id}`, { method: 'DELETE' });
-      qc.invalidateQueries({ queryKey: ['admin', 'signups'] });
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
-  };
-
-  const now = Date.now();
   return (
     <Card>
       <CardHeader>
         <CardTitle>Sign-ups</CardTitle>
-        <CardDescription>Who can create an account on this server. The first account on a fresh install is always allowed.</CardDescription>
+        <CardDescription>
+          Who can create an account on this server, and the role they join the team with. The first account on a fresh
+          install is always allowed. Invite links are on the{' '}
+          <a href="/team" className="text-primary underline underline-offset-4">
+            Team
+          </a>{' '}
+          page.
+        </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4">
-        <FilterBar onSubmit={() => saveMode.mutate()}>
+      <CardContent>
+        <FilterBar onSubmit={() => save.mutate()}>
           <Field wide>
             <Label htmlFor="signup-mode">New accounts</Label>
             <NativeSelect id="signup-mode" value={mode} disabled={!data} onChange={(e) => setMode(e.target.value as Signups['mode'])}>
               <option value="open">Anyone can sign up</option>
               <option value="invite">Invite link only</option>
-              <option value="closed">Closed — no new accounts</option>
+              <option value="closed">Closed, no new accounts</option>
             </NativeSelect>
           </Field>
-          <Button type="submit" disabled={!data || saveMode.isPending}>
+          <Field wide>
+            <Label htmlFor="signup-role">Without an invite, they join as</Label>
+            <NativeSelect id="signup-role" value={role} disabled={!data || mode !== 'open'} onChange={(e) => setRole(e.target.value as Signups['role'])}>
+              <option value="viewer">Viewer (sees everything, changes nothing)</option>
+              <option value="editor">Editor (writes and publishes posts)</option>
+              <option value="manager">Manager (also connects accounts and manages people)</option>
+            </NativeSelect>
+          </Field>
+          <Button type="submit" disabled={!data || save.isPending}>
             Save
           </Button>
         </FilterBar>
-
-        <Separator />
-        <div className="grid gap-1">
-          <h3 className="text-sm font-semibold">Invite links</h3>
-          <p className="text-sm text-muted-foreground">
-            Each link creates one account and expires after 14 days. Copy it when it's created — it isn't shown again.
-          </p>
-        </div>
-        <FilterBar onSubmit={() => createInvite.mutate()}>
-          <Field wide>
-            <Label htmlFor="invite-note">Note (optional)</Label>
-            <Input id="invite-note" maxLength={200} placeholder="who it's for" autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          <Button type="submit" disabled={createInvite.isPending}>
-            Create invite link
-          </Button>
-        </FilterBar>
-        {created && <LinkField id="invite-url" label="New invite link — copy it now" value={created} />}
-        <DataTable head={['Note', 'Created', 'Expires', 'Status', '']} minWidth="36rem">
-          {data && data.invites.length === 0 && <EmptyRow columns={5}>No invite links yet.</EmptyRow>}
-          {data?.invites.map((i) => (
-            <tr key={i.id}>
-              <td className={`${td} break-words`}>{i.note || ''}</td>
-              <td className={tdNowrap}>{day(i.created_at)}</td>
-              <td className={tdNowrap}>{day(i.expires_at)}</td>
-              <td className={td}>
-                {i.used_at
-                  ? `Used by ${i.used_by_email || 'a deleted account'} ${day(i.used_at)}`
-                  : new Date(i.expires_at).getTime() < now
-                    ? 'Expired'
-                    : 'Unused'}
-              </td>
-              <td className={tdNowrap}>
-                {!i.used_at && (
-                  <Button variant="outline" size="sm" onClick={() => revoke(i.id)}>
-                    Revoke
-                  </Button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
       </CardContent>
     </Card>
   );
@@ -503,7 +429,7 @@ function CustomerCard({ id, onDeleted }: { id: number; onDeleted: () => void }) 
 export default function AdminTeamPage() {
   const [selected, setSelected] = useState<number | null>(null);
   return (
-    <AppShell title="Admin — Team" wide>
+    <AppShell title="Admin — Members" wide>
       <SearchCard onOpen={setSelected} selectedId={selected} />
       {selected != null && <CustomerCard id={selected} onDeleted={() => setSelected(null)} />}
       <SignupsCard />

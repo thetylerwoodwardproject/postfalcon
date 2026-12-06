@@ -91,7 +91,7 @@ router.get(
       `INSERT INTO social_accounts
          (user_id, platform, display_name, external_account_id, access_token, token_expires_at, avatar_url)
        VALUES ($1, 'threads', $2, $3, $4, $5, $6)
-       ON CONFLICT (user_id, platform, external_account_id)
+       ON CONFLICT (platform, external_account_id)
        DO UPDATE SET display_name = EXCLUDED.display_name, access_token = EXCLUDED.access_token,
          token_expires_at = EXCLUDED.token_expires_at, avatar_url = EXCLUDED.avatar_url
        RETURNING id, (xmax = 0) AS inserted`,

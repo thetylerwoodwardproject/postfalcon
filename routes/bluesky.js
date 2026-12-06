@@ -45,7 +45,7 @@ router.post(
     const result = await pool.query(
       `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
        VALUES ($1, 'bluesky', $2, $3, $4)
-       ON CONFLICT (user_id, platform, external_account_id)
+       ON CONFLICT (platform, external_account_id)
        DO UPDATE SET display_name = EXCLUDED.display_name, access_token = EXCLUDED.access_token
        RETURNING id, (xmax = 0) AS inserted`,
       [req.user.id, displayName, externalId, appPassword]

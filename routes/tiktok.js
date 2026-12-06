@@ -87,7 +87,7 @@ router.get(
       `INSERT INTO social_accounts
          (user_id, platform, display_name, external_account_id, access_token, refresh_token, token_expires_at, avatar_url)
        VALUES ($1, 'tiktok', $2, $3, $4, $5, $6, $7)
-       ON CONFLICT (user_id, platform, external_account_id)
+       ON CONFLICT (platform, external_account_id)
        DO UPDATE SET display_name = EXCLUDED.display_name, access_token = EXCLUDED.access_token,
          refresh_token = COALESCE(EXCLUDED.refresh_token, social_accounts.refresh_token),
          token_expires_at = EXCLUDED.token_expires_at, avatar_url = EXCLUDED.avatar_url
@@ -115,8 +115,8 @@ router.get(
     if (!Number.isInteger(id)) return res.status(400).json({ error: 'invalid id' });
     const { rows } = await pool.query(
       `SELECT id, access_token, refresh_token, token_expires_at FROM social_accounts
-       WHERE id = $1 AND user_id = $2 AND platform = 'tiktok'`,
-      [id, req.user.id]
+       WHERE id = $1 AND platform = 'tiktok'`,
+      [id]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'not found' });
 

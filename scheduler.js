@@ -92,7 +92,7 @@ async function sendPost(post) {
 // with the reason, and reported to the user's post.failed webhooks like any other failure.
 async function failWithoutSending(post, message) {
   await pool.query(`UPDATE posts SET status = 'failed', error_message = $2 WHERE id = $1`, [post.id, message]);
-  deliverWebhooks(post.user_id, 'post.failed', { post_id: post.id, platform: post.platform, error: message }).catch(() => {});
+  deliverWebhooks('post.failed', { post_id: post.id, platform: post.platform, error: message }).catch(() => {});
 }
 
 export async function processDuePosts() {
@@ -162,7 +162,7 @@ export async function processDuePosts() {
           logger.warn({ err, postId: post.id, platform: post.platform }, 'initial metrics fetch failed')
         );
       }
-      deliverWebhooks(post.user_id, 'post.published', {
+      deliverWebhooks('post.published', {
         post_id: post.id,
         platform: post.platform,
         platform_post_id: platformPostId,
@@ -183,7 +183,7 @@ export async function processDuePosts() {
         socialAccountId: post.social_account_id,
         platform: post.platform,
       }).catch((logErr) => logger.error({ err: logErr }, 'failed to record product event'));
-      deliverWebhooks(post.user_id, 'post.failed', {
+      deliverWebhooks('post.failed', {
         post_id: post.id,
         platform: post.platform,
         error: err.message,

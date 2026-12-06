@@ -36,6 +36,12 @@
       </p>
       <pre><code>Authorization: Bearer pf_&lt;your token&gt;</code></pre>
       <p class="hint">A token is shown once at creation time. Generating a new one immediately invalidates the old one.</p>
+      <p>
+        Everyone on a server works as one team, so a token sees the team's posts, accounts and analytics. What it may
+        change follows your role: a Viewer's token can only read, an Editor's can create and change posts, and a
+        Manager's or Admin's can also manage connected accounts and webhooks. A request your role doesn't allow gets
+        <code>403</code> with <code>{ "error": "forbidden", "message": "…" }</code>.
+      </p>
     </section>
 
     <section class="api-docs-section">

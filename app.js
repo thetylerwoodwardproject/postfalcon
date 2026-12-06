@@ -44,8 +44,9 @@ import { readInstanceSettings, resolveSettings, DEFAULT_SITE_NAME } from './lib/
 import { envConfigured } from './lib/config.js';
 import analyticsRouter from './routes/analytics.js';
 import adminRouter from './routes/admin.js';
+import teamRouter from './routes/team.js';
 import webhooksRouter from './routes/webhooks.js';
-import { requireAuth, requireAdmin } from './middleware/auth.js';
+import { requireAuth, requireAdmin, requireRole, writesNeed } from './middleware/auth.js';
 import { webAppAssets } from './lib/webApp.js';
 import appRouter from './routes/app.js';
 import { apiLimiter } from './middleware/rateLimit.js';
@@ -272,25 +273,34 @@ app.use('/mcp', mcpRouter);
 app.use(oauthRouter);
 
 app.use('/api', csrfProtection);
+// Team roles (lib/roles.js): connecting or changing a social account is a manager's job. The
+// per-account reads the composer needs (TikTok creator info, Pinterest boards) stay open to
+// every member.
+const connectNeedsManager = (req, res, next) =>
+  req.method === 'GET' && /^\/accounts\/\d+\//.test(req.path) ? next() : requireRole('manager')(req, res, next);
 app.use('/api/users', usersRouter);
 app.use('/api/auth', authRouter);
-app.use('/api/mastodon', requireAuth, platformGate('mastodon'), mastodonRouter);
-app.use('/api/facebook', requireAuth, platformGate('facebook', 'instagram'), facebookRouter);
-app.use('/api/telegram', requireAuth, platformGate('telegram'), telegramRouter);
-app.use('/api/youtube', requireAuth, platformGate('youtube'), youtubeRouter);
-app.use('/api/tiktok', requireAuth, platformGate('tiktok'), tiktokRouter);
-app.use('/api/bluesky', requireAuth, platformGate('bluesky'), blueskyRouter);
-app.use('/api/threads', requireAuth, platformGate('threads'), threadsRouter);
-app.use('/api/pinterest', requireAuth, platformGate('pinterest'), pinterestRouter);
-app.use('/api/linkedin', requireAuth, platformGate('linkedin'), linkedinRouter);
-app.use('/api/x', requireAuth, platformGate('x'), xRouter);
+app.use('/api/mastodon', requireAuth, platformGate('mastodon'), connectNeedsManager, mastodonRouter);
+app.use('/api/facebook', requireAuth, platformGate('facebook', 'instagram'), connectNeedsManager, facebookRouter);
+app.use('/api/telegram', requireAuth, platformGate('telegram'), connectNeedsManager, telegramRouter);
+app.use('/api/youtube', requireAuth, platformGate('youtube'), connectNeedsManager, youtubeRouter);
+app.use('/api/tiktok', requireAuth, platformGate('tiktok'), connectNeedsManager, tiktokRouter);
+app.use('/api/bluesky', requireAuth, platformGate('bluesky'), connectNeedsManager, blueskyRouter);
+app.use('/api/threads', requireAuth, platformGate('threads'), connectNeedsManager, threadsRouter);
+app.use('/api/pinterest', requireAuth, platformGate('pinterest'), connectNeedsManager, pinterestRouter);
+app.use('/api/linkedin', requireAuth, platformGate('linkedin'), connectNeedsManager, linkedinRouter);
+app.use('/api/x', requireAuth, platformGate('x'), connectNeedsManager, xRouter);
 app.use('/api/onboarding', requireAuth, onboardingRouter);
 app.use('/api/app', requireAuth, appRouter);
 app.use('/api/oauth', oauthSessionRouter);
-app.use('/api/v1/social-accounts', requireAuth, apiLimiter, socialAccountsRouter);
-app.use('/api/v1/posts', requireAuth, apiLimiter, postsRouter);
+app.use('/api/v1/social-accounts', requireAuth, apiLimiter, writesNeed('manager'), socialAccountsRouter);
+app.use('/api/v1/posts', requireAuth, apiLimiter, writesNeed('editor'), postsRouter);
 app.use('/api/v1/analytics', requireAuth, apiLimiter, postAnalyticsRouter);
-app.use('/api/v1/webhooks', requireAuth, apiLimiter, webhooksRouter);
+app.use('/api/v1/webhooks', requireAuth, apiLimiter, writesNeed('manager'), webhooksRouter);
+// Session only, like the admin console (checked before any Bearer token is looked at): team
+// management isn't part of the API surface.
+const sessionOnly = (req, res, next) => (req.isAuthenticated() ? next() : res.status(401).json({ error: 'not authenticated' }));
+app.use('/api/team', sessionOnly, requireRole('manager'), teamRouter);
 app.use('/api/admin', requireAdmin, adminRouter);
 
 if (isBlogEnabled()) {

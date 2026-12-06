@@ -68,7 +68,7 @@ describe('bearer token authentication on the api', () => {
     expect(res.status).toBe(401);
   });
 
-  it('authenticates requests with a valid bearer token, scoped to the token owner', async () => {
+  it("authenticates requests with a valid bearer token, which sees the team's posts", async () => {
     const clientA = await loginNewUser();
     const clientB = await loginNewUser();
     const tokenA = (await clientA.post('/api/auth/api-token')).body.token;
@@ -81,8 +81,7 @@ describe('bearer token authentication on the api', () => {
 
     const viaToken = await request(app).get('/api/v1/posts').set('Authorization', `Bearer ${tokenA}`);
     expect(viaToken.status).toBe(200);
-    expect(viaToken.body).toHaveLength(1);
-    expect(viaToken.body[0].content).toBe('from A via session');
+    expect(viaToken.body.map((p) => p.content).sort()).toEqual(['from A via session', 'from B via session']);
   });
 
   it('lets an agent create a post via bearer token that shows up for the normal session user', async () => {

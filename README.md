@@ -219,9 +219,17 @@ Everything below is done from the app, in the **Admin** section of the sidebar.
 
 1. **Admin → Overview** lists anything not set up yet: email, backups, platforms, security.
    Work through it until it's green.
-2. **Admin → Customers → Sign-ups**: choose who can create an account. The options are anyone,
-   invite link only, or closed. On a server with a public address, pick invite-only and send
-   people invite links.
+2. **Team**: everyone on the server is one team, working on the same calendar and connected
+   accounts. Each person has a role:
+   - **Viewer** sees everything and changes nothing.
+   - **Editor** writes, schedules and publishes posts.
+   - **Manager** also connects accounts, sets up webhooks, and manages editors, viewers and invites.
+   - **Admin** can do everything.
+
+   Invite people from **Team → Invite links**, picking the role each link gives. In
+   **Admin → Members → Sign-ups**, choose who can create an account: anyone, invite link only,
+   or closed. Anyone who signs up without an invite joins as a Viewer unless you pick another
+   role there. On a server with a public address, pick invite-only.
 3. **Admin → Platforms**: switch platforms on or off. Open **How to set up** under each one to
    see where to create its developer app, the callback URL to register, and which `.env` keys
    it needs. A platform only appears to users once its keys are set.

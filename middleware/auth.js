@@ -1,7 +1,8 @@
 import { pool } from '../db/pool.js';
 import { hashToken } from '../lib/tokens.js';
+import { hasRole, roleError } from '../lib/roles.js';
 
-const USER_COLUMNS = `users.id, users.email, users.email_verified_at, users.created_at`;
+const USER_COLUMNS = `users.id, users.email, users.email_verified_at, users.created_at, users.is_admin, users.role`;
 
 // Two kinds of Bearer token, told apart by prefix: a pf_ API token the user generated in
 // Settings, or a pfo_ OAuth access token a connector (Claude.ai, ChatGPT…) got through
@@ -84,4 +85,15 @@ export function requireAdmin(req, res, next) {
     return res.status(404).json({ error: 'not found' });
   }
   res.status(404).render('404');
+}
+
+// Team roles (lib/roles.js). Runs after requireAuth. 403 with a message the UI shows as is.
+export function requireRole(min) {
+  return (req, res, next) => (hasRole(req.user, min) ? next() : res.status(403).json(roleError(req.user, min)));
+}
+
+// Reads are open to every member (viewer included); anything that changes data needs `min`.
+export function writesNeed(min) {
+  const check = requireRole(min);
+  return (req, res, next) => (req.method === 'GET' || req.method === 'HEAD' ? next() : check(req, res, next));
 }
