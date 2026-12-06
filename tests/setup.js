@@ -28,9 +28,9 @@ for (const key of [
   process.env[key] ||= `test-${key.toLowerCase()}`;
 }
 
-// The server-rendered pages are what the suite tests, so a local `npm run build` of the React
-// front end (web/dist) must not change them. tests/app.test.js points this at a fake build.
-process.env.WEB_APP_DIST = path.join(__dirname, 'no-web-build');
+// A stand-in for the React front end's build (web/dist), so the suite neither needs nor depends
+// on a local `npm run build`. App pages answer with its index.html.
+process.env.WEB_APP_DIST = path.join(__dirname, 'fixtures', 'web-dist');
 
 vi.mock('../lib/mailer.js', () => ({
   sendMail: vi.fn().mockResolvedValue(undefined),

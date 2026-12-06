@@ -266,16 +266,14 @@ describe('plan limits', () => {
 
   it('shows the start-trial banner in the app only until the account can publish', async () => {
     const { client, userId } = await loginNewUser();
-    const entitled = await client.get('/dashboard');
-    expect(entitled.text).not.toContain('trial-banner');
+    const banner = async () => (await client.get('/api/app/bootstrap')).body.planBanner;
+    expect(await banner()).toBeNull();
 
     await pool.query("UPDATE users SET plan_status = 'incomplete' WHERE id = $1", [userId]);
-    const notStarted = await client.get('/dashboard');
-    expect(notStarted.text).toContain("You're on the free plan: Mastodon, Bluesky and Telegram");
+    expect(await banner()).toBe('start');
 
     await pool.query("UPDATE users SET plan_status = 'canceled' WHERE id = $1", [userId]);
-    const lapsed = await client.get('/accounts');
-    expect(lapsed.text).toContain('Your trial or subscription has ended');
+    expect(await banner()).toBe('lapsed');
   });
 });
 
@@ -508,17 +506,13 @@ describe('pricing page for a returning visitor', () => {
 describe('Accounts page on the free plan', () => {
   it('groups the paid platforms behind a trial button instead of offering their connect flows', async () => {
     const { client, userId } = await loginNewUser();
+    const locked = async () => (await client.get('/api/app/connect-options')).body.lockedIds;
     await pool.query("UPDATE users SET plan_status = 'incomplete' WHERE id = $1", [userId]);
-    const free = (await client.get('/accounts')).text;
-    expect(free).toContain('id="connect-paid"');
-    expect(free).toContain('Start free trial');
-    expect(free).not.toContain('id="connect-youtube"');
-    expect(free).toContain('id="connect-bluesky"');
+    expect(await locked()).toContain('youtube');
+    expect(await locked()).not.toContain('bluesky');
 
     await pool.query("UPDATE users SET plan_status = 'trialing' WHERE id = $1", [userId]);
-    const paid = (await client.get('/accounts')).text;
-    expect(paid).not.toContain('id="connect-paid"');
-    expect(paid).toContain('id="connect-youtube"');
+    expect(await locked()).toEqual([]);
   });
 });
 

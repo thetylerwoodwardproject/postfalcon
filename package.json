@@ -11,7 +11,6 @@
     "dev:web": "npm --prefix web run dev",
     "migrate": "node db/migrate.js",
     "test": "vitest run",
-    "postinstall": "node scripts/copy-vendor.js",
     "mcp": "node mcp/server.js",
     "stripe:setup": "node scripts/stripe-setup.js",
     "backup": "node scripts/backup.js"
@@ -30,7 +29,6 @@
     "express": "^4.19.2",
     "express-rate-limit": "^7.4.0",
     "express-session": "^1.18.0",
-    "fullcalendar": "^6.1.21",
     "gray-matter": "^4.0.3",
     "helmet": "^7.1.0",
     "marked": "^14.1.2",

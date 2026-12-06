@@ -1,8 +1,8 @@
 # Postfalcon
 
-Social media post scheduler. Node.js/Express backend, Postgres, EJS server-rendered views, vanilla JS on the
-frontend (no framework, no bundler), with the logged-in pages moving one at a time to a React app in `web/` (see
-"React front end" below). Users connect social accounts (live: Mastodon, Bluesky, Facebook, Instagram,
+Social media post scheduler. Node.js/Express backend, Postgres. The logged-in app is a React single-page app in
+`web/` (see "React front end" below); the public and auth pages (landing, pricing, blog, API docs, legal, login,
+signup, password reset, the OAuth consent screen) are EJS server-rendered views with small vanilla JS scripts. Users connect social accounts (live: Mastodon, Bluesky, Facebook, Instagram,
 Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn — LinkedIn is still `unlisted` in the registry, i.e. off by
 default, and was switched on in prod from Admin → Platforms once its developer app existed; built but `unlisted` and
 not offered anywhere yet: X under the id `x` (`lib/platforms/x.js` + `routes/x.js`, OAuth 2.0 PKCE, text +
@@ -84,8 +84,9 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      badge/color, status live|stub|unsupported, connect style). lib/platforms/<id>.js
                      is that platform's publish adapter (only for status:'live'). Adding a platform =
                      one registry entry (+ an adapter for a live one), not edits scattered across
-                     routes/scheduler/views. public/common.js's PLATFORM_META mirrors badge/color;
-                     views/partials/platform-icons.ejs is the brand-mark SVG sprite (dashboard + landing).
+                     routes/scheduler/views. web/src/lib/platforms.ts's PLATFORM_META mirrors badge/color
+                     and web/src/lib/platform-glyphs.ts has the brand marks for the app;
+                     views/partials/platform-icons.ejs is the same marks as an SVG sprite (landing, signup).
                      YouTube/TikTok are video-only and use short-lived OAuth tokens — their adapters
                      refresh via lib/platforms/oauthRefresh.js (needs refresh_token + token_expires_at,
                      which scheduler.js's due-posts query selects). Threads uses a long-lived
@@ -161,9 +162,10 @@ lib/onboarding.js    The dashboard's two checklists, no wizard: "Get started" (e
                      stored, so they tick off however the thing got done; only the dismissals are stored
                      (users.onboarding_dismissed_at / admin_setup_dismissed_at, migration 032). Checks must
                      stay cheap (dashboard load). routes/onboarding.js = GET /api/onboarding + dismiss routes;
-                     dashboard.js re-checks after each save via loadDashboardStats().
+                     GET also returns the admin card as `adminSetup` (null for non-admins). The React
+                     dashboard re-checks after each save (refreshDashboard() in web/src/lib/posts.ts).
 lib/instanceSettings.js  instance_settings (migration 029) read per page request in app.js into res.locals:
-                     siteName (header/sidebar/titles — views use <%= siteName %>, never a literal
+                     siteName (header/titles — views use <%= siteName %>, the React app the bootstrap's, never a literal
                      "Postfalcon" in chrome), logoUrl (an uploaded logo: PNG/JPEG/WebP only, never SVG,
                      redrawn by sharp to a 256px PNG and kept with the media; replaces the "P" mark and
                      the favicon — views use <%= logoUrl || '/favicon.svg' %>) and publicSite (landing + blog; off = / redirects to /login;
@@ -213,19 +215,22 @@ routes/analytics.js  Reverse-proxies /stats/* to a self-hosted Umami instance (s
                      Unrelated to routes/postAnalytics.js below — this one is Postfalcon's own traffic/SEO
                      analytics for the site owner, not user-facing post performance.
 routes/postAnalytics.js  /api/v1/analytics/summary — aggregates the metric_* columns scheduler.js keeps
-                     refreshed into per-day series for ?days=7|30|90 (bucketed in ?tz=, the viewer's IANA timezone), period totals, a per-platform breakdown, the period's posts, and all-time totals + a top post (null = no post in scope reports that metric). Backs views/analytics.ejs
-                     (the "Analytics" sidebar page) and is also just another /api/v1 endpoint, so
+                     refreshed into per-day series for ?days=7|30|90 (bucketed in ?tz=, the viewer's IANA timezone), period totals, a per-platform breakdown, the period's posts, and all-time totals + a top post (null = no post in scope reports that metric). Backs the
+                     React Analytics page and is also just another /api/v1 endpoint, so
                      GET /api/v1/posts carries the same raw metric_* fields on every post for scripts/
                      agents (lib/mcpServer.js's get_analytics_summary tool wraps this endpoint).
 db/                  pool.js (pg Pool), migrate.js (runner), migrations/NNN_name.sql (hand-written SQL)
-views/*.ejs          One view per page; each has its own full <head> (no shared layout — see below)
-views/partials/      sidebar, verify-banner, site-header, analytics (public/auth pages) — included via
-                     <%- include(...) %>
-public/*.js          One script per page, matching the view name (dashboard.ejs -> dashboard.js)
-public/csrf.js       Loaded on every page (before common.js / before the page script on pages without it).
-                     Exposes getCsrfToken(), lazily fetched from GET /api/csrf-token and cached in memory.
-public/common.js     Shared helpers, loaded before the page script on pages that have a sidebar
-public/style.css     Single stylesheet, CSS custom properties for theming, BEM-ish flat class names
+views/*.ejs          The public/auth pages, one view each; each has its own full <head> (no shared
+                     layout — see below)
+views/partials/      site-header, analytics, social-meta, pricing-cards, platform-icons, google-g —
+                     included via <%- include(...) %>
+public/*.js          One script per EJS page, matching the view name (login.ejs -> login.js)
+public/csrf.js       Loaded before the page script on EJS pages that POST. Exposes getCsrfToken(),
+                     lazily fetched from GET /api/csrf-token and cached in memory.
+public/theme-init.js Stamps data-theme / data-accent on <html> before paint, on every page (EJS and React)
+public/style.css     The EJS pages' stylesheet, CSS custom properties for theming, BEM-ish flat class names.
+                     Still holds rules for the old in-app EJS pages, unused since the React cutover.
+web/                 The React app for every logged-in page — see "React front end" below
 lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
                      (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
                      remove_post_media/get_analytics_summary) are defined, each a thin call against
@@ -265,41 +270,42 @@ routes/oauth.js      OAuth 2.1 authorization server for /mcp (migration 033): /.
 tests/               vitest + supertest, one file per resource, run against a real Postgres test DB
 ```
 
-## React front end (web/, in progress)
+## React front end (web/)
 
-The logged-in pages are being rebuilt in React, phase by phase, per `docs/react-migration-plan.md` (each phase its
-own PR; public/auth pages stay EJS). Moved so far: **Settings** (phase 1), **Accounts** and **Analytics** (phase 2), the five **admin pages** (phase 3, `web/src/pages/admin-*.tsx`, shared bits in `components/admin.tsx`; their routes chain `requireAdmin, serveWebApp`), and the **dashboard + composer** (phase 4, `web/src/pages/dashboard.tsx` +
-`web/src/components/composer/`: FullCalendar's React package with our own toolbar, drafts dragged on via its
-`Draggable`, the composer as a full-screen-on-phones Dialog that asks before dropping unsaved work, and the live
-publishing watcher; `GET /api/onboarding` also returns the admin checklist as `adminSetup`). The TikTok and YouTube
-panels keep their app-review rules in pure functions (`tiktokPublishProblem`/`tiktokPayload`,
-`youtubePublishProblem`/`youtubePayload`) with tests in `tiktok.test.tsx`/`youtube.test.tsx`; change those rules only
-on purpose. `web/` is its own npm package: Vite +
+Every logged-in page is a React app, built phase by phase per `docs/react-migration-plan.md` (phases 1-5 done; phase 6,
+media editor extras, is next): Dashboard + composer (`web/src/pages/dashboard.tsx`, `web/src/components/composer/`),
+Accounts, Analytics, Settings and the five admin pages (`web/src/pages/admin-*.tsx`, shared bits in
+`components/admin.tsx`). The dashboard uses FullCalendar's React package with our own toolbar, drafts dragged on via
+its `Draggable`, the composer as a Dialog (full screen on phones) that asks before dropping unsaved work, and a live
+publishing watcher. The TikTok and YouTube panels keep their app-review rules in pure functions
+(`tiktokPublishProblem`/`tiktokPayload`, `youtubePublishProblem`/`youtubePayload`) with tests in
+`tiktok.test.tsx`/`youtube.test.tsx`; change those rules only on purpose. `web/` is its own npm package: Vite +
 React 19 + TypeScript, Tailwind v4, shadcn/ui components hand-copied into `web/src/components/ui/` (the shadcn
 registry isn't reachable from every dev environment; they're plain source, ours to edit), TanStack Query, React
 Router, Sonner. `npm run build` (root) installs and builds it into `web/dist`; deploy.sh and the Dockerfile's `web`
-stage run it.
-- Serving: `lib/webApp.js`. A moved page's route in routes/pages.js gets `serveWebApp` after `requirePageAuth`,
-  ahead of its old EJS handler, which stays as the fallback while web/dist isn't built (fresh clone, tests). Assets
-  are under `/app-assets/` (hashed, cached a year); index.html is `no-cache`. tests/setup.js points
-  `WEB_APP_DIST` at a missing dir so the suite tests the EJS pages; tests/app.test.js covers the SPA serving.
-- Moving a page: add its path to `web/src/lib/routes.ts` (`SPA_PATHS`, decides in-app vs full-page links), a
-  `<Route>` in `web/src/main.tsx`, and `serveWebApp` on its route. Delete its EJS view/script only at cutover (phase 5).
-- Startup data: `GET /api/app/bootstrap` (routes/app.js) replaces what EJS got from res.locals (user, siteName,
+stage run it, and a non-Docker install must too (README).
+- Serving: `lib/webApp.js`. Each app path in routes/pages.js is `requirePageAuth` (or `requireAdmin`) then
+  `serveWebApp`, which sends web/dist's index.html (`no-cache`), or a 503 saying to run `npm run build` when there's
+  no build. Assets are under `/app-assets/` (hashed, cached a year). tests/setup.js points `WEB_APP_DIST` at a stub
+  build (tests/fixtures/web-dist); tests/app.test.js covers the serving. Server tests check the JSON the pages read,
+  not their markup; the pages' own behaviour is tested in `web/`.
+- A new page: add its path to `web/src/lib/routes.ts` (`SPA_PATHS`, decides in-app vs full-page links), a
+  `<Route>` in `web/src/main.tsx`, a nav entry in `components/app-shell.tsx` if it belongs there, and its route in
+  routes/pages.js with `serveWebApp`.
+- Startup data: `GET /api/app/bootstrap` (routes/app.js): user, siteName, domain,
   logoUrl, billingEnabled, emailEnabled, planBanner); `GET /api/app/connect-options` is the Accounts page's
   platforms/enabledIds/lockedIds. Pages are lazy-loaded chunks (main.tsx); Analytics charts with Recharts. Every page renders inside `components/app-shell.tsx`:
   shadcn's sidebar-inset layout — a light/dark-aware sidebar from `md` up (collapsible, user menu at the bottom),
   the page in a rounded panel under a slim header (sidebar toggle, breadcrumb from a "Section — Page" title, optional
-  `actions`), and the same sidebar as a slide-out Sheet on phones. Unlike the EJS pages, the React app's sidebar is
-  not always-dark: the user asked for the stock shadcn look (2026-12-06).
-- Look: shadcn's default neutral theme, values as shipped, in `web/src/index.css` (plus success/warning and
-  `--chart-1`, our blue, for charts). The user picks an accent colour in Settings -> Appearance (`lib/appearance.ts`,
+  `actions`), and the same sidebar as a slide-out Sheet on phones. The sidebar is not always-dark: the user asked for
+  the stock shadcn look (2026-12-06).
+- Look: shadcn's default neutral theme, values as shipped, in `web/src/index.css` (plus success/warning,
+  `--chart-1`, our blue, for charts, and `--status-*` for post statuses). The user picks an accent colour in Settings -> Appearance (`lib/appearance.ts`,
   `localStorage['postfalcon-accent']`); `public/theme-init.js` stamps it as `data-accent` before paint and
-  `public/accent.css` maps it to `--primary`/`--ring` (React, which bundles that file) and `--color-primary*` (the
-  in-app EJS views, which link it). Buttons, links (`text-primary`) and focus rings follow it, so use `primary` for
+  `web/src/accent.css` maps it to `--primary`/`--ring`. Buttons, links (`text-primary`) and focus rings follow it, so use `primary` for
   those and never hardcode a brand colour. A new accent needs light and dark values readable as link text.
-- Same rules as the EJS front end, carried over: API calls through `web/src/lib/api.ts` `api()` (CSRF header on
-  writes, 401 -> /login); `toast` (sonner) and `useConfirm()` (components/confirm.tsx), never native
+- Rules: API calls through `web/src/lib/api.ts` `api()` (CSRF header on
+  writes, 401 -> /login; `apiUpload()` for multipart with progress); `toast` (sonner) and `useConfirm()` (components/confirm.tsx), never native
   alert/confirm; colors as CSS variables in `web/src/index.css` with a `[data-theme='dark']` override (the
   `dark:` variant follows `data-theme`, set by public/theme-init.js, same localStorage key); no inline scripts
   (the CSP is unchanged, and Vite's build emits none); fonts are bundled (`@fontsource-variable/geist`), never a CDN.
@@ -349,10 +355,10 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   non-entitled user. `plan_cancels_at` (migration 024) is set while a cancelled subscription runs to period end.
   Admin pages (`requireAdmin`, linked from the sidebar's admin-only section): `/admin/overview` (setup warnings —
   test-mode/sandbox settings left on, missing config — scheduler heartbeat via `lib/schedulerHeartbeat.js` plus
-  overdue posts, publishing failures and reconnects, business numbers incl. an MRR estimate from
-  `users.plan_interval` (migration 025), storage use; all from `lib/adminStatus.js`, never returning secret values),
-  `/admin/team` (was `/admin/customers`, which now 301s there; lookup + give/remove free access for logins without a
-  Stripe subscription (EJS page only), and make/remove
+  overdue posts, publishing failures and reconnects, storage use; all from `lib/adminStatus.js`, never returning
+  secret values; the API still returns business numbers incl. an MRR estimate from `users.plan_interval` (migration
+  025), which the React page leaves out), `/admin/team` (was `/admin/customers`, which now 301s there; member lookup
+  — the free-access grant endpoints still exist but no page offers them —, and make/remove
   admins — an admin can't remove their own rights, so one always remains; the very first account on a fresh install
   is made admin on `pro`/`active` by a trigger, migration 028, which tests/setup.js disables for the suite; plus
   the Sign-ups section: open / invite-only / closed and one-time 14-day invite links, `lib/signups.js` +
@@ -433,29 +439,27 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
 - Server runtime code (`app.js`, `scheduler.js`, `index.js`, `lib/*`) logs through `lib/logger.js`'s pino
   instance (structured JSON to stdout, level via `LOG_LEVEL`) instead of `console.*` — `app.js` also wires
   `pino-http` so every request gets a per-request `req.log`. Standalone CLI scripts (`db/migrate.js`,
-  `mcp/server.js`, `scripts/copy-vendor.js`) keep using `console.*`, since stdout is their actual output
+  `mcp/server.js`) keep using `console.*`, since stdout is their actual output
   contract, not a log stream.
 
-**Frontend**
-- No inline `<script>` or `<style>` — the CSP is `script-src 'self'` with no `'unsafe-inline'`. Anything that
-  needs to run must be an external file under `public/`. Same reasoning is why FullCalendar is self-hosted (see
-  `scripts/copy-vendor.js` / `postinstall`) instead of pulled from a CDN — don't add CDN `<script src>` tags.
+**Frontend (EJS public/auth pages)** — for the React app's rules see "React front end" above.
+- No inline `<script>` or `<style>` — the CSP is `script-src 'self'` with no `'unsafe-inline'`, for both front
+  ends. Anything that needs to run must be an external file under `public/` (or bundled by Vite) — don't add CDN
+  `<script src>` tags.
 - Every page's `<head>` repeats the same boilerplate (charset, `theme-init.js`, color-scheme meta, title, favicon,
   stylesheet). There's no shared layout partial for `<head>` — if you add a new page, copy the existing head block
   from another view rather than improvising a different structure. Every local `/*.js`/`/*.css` link carries
   `?v=<%= assetVersion %>` (`app.locals.assetVersion`, new on each process start) — static files are cached 7
   days in production, so a link without it keeps serving returning visitors the pre-deploy file.
-- The public + auth pages (landing, pricing, api-docs, login, signup, forgot/reset-password, 404) share one
-  header via `<%- include('partials/site-header') %>` — an always-dark bar (its own `--site-header-*` tokens,
-  same call as the always-dark sidebar) with the "P" mark, "Postfalcon", and Pricing / API / Log in / Start free
-  trial links. It reads an optional `loggedIn` local (guarded with `typeof`) to swap the auth links for "Open
-  app". The in-app pages use `partials/sidebar.ejs` instead — don't put the site-header there. `favicon.svg` is
-  the same "P" mark.
+- They share one header via `<%- include('partials/site-header') %>` — an always-dark bar (its own
+  `--site-header-*` tokens) with the "P" mark, the site name, and Pricing / API / Log in / Start free trial links.
+  It reads an optional `loggedIn` local (guarded with `typeof`) to swap the auth links for "Open app".
+  `favicon.svg` is the same "P" mark.
 - Those same pages also carry `class="dark-canvas"` (on the `.landing` wrapper, or `<body>` for the auth
   pages) — a committed-dark background with a fixed 64px calendar-grid `::before` (masked radial fade), the
   landing-page look. `.dark-canvas` also holds the dark overrides for `.api-docs` code/tables and floats the
   `.auth-card` as a light panel on the grid; `.pricing-page` adds only the pricing-card-specific dark styling
-  and the headline glow. `/dashboard` and the rest of the app keep the theme-aware light/dark chrome.
+  and the headline glow.
 - Trial/onboarding flow: every "Start free trial" CTA points to `/pricing`. A logged-out visitor picking a plan
   goes to `/signup?plan=<id>`; `signup.js` creates the account, auto-logs-in, and redirects to
   `/pricing?start=<id>`, where `pricing.js` immediately calls `POST /api/billing/checkout` and hands off to the
@@ -463,26 +467,14 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   goes to `/dashboard` — plan selection is a signup-time step, not a gate on every login. `/pricing` only marks
   a plan as "current" (disabling its button) once the user has a Stripe customer, so a brand-new account on the
   `standard` default can still start any plan.
-- Never use native `alert()`/`confirm()`. Use `showToast(message, type, link)` for messages and
-  `confirmDialog(message, { confirmText, cancelText })` for anything that needs a yes/no — both are in
-  `public/common.js`. This was an explicit product requirement; don't regress it.
-- `apiJson(path, options)` (also in `common.js`) is the standard fetch wrapper — it redirects to `/login` on 401,
-  returns `null` (not a parse error) on 204, and auto-attaches the `x-csrf-token` header (via `getCsrfToken()`
-  from `csrf.js`) for any non-GET request. Use it instead of raw `fetch()` for API calls. On the standalone auth
-  pages that don't load `common.js` (login/signup/forgot-password/reset-password), `csrf.js` is still loaded, so
-  their raw `fetch()` POSTs manually add `'x-csrf-token': await getCsrfToken()` to the headers — if you add
-  another mutating fetch call anywhere, on any page, it needs that header or the request will 403.
+- Never use native `alert()`/`confirm()` on any page. This was an explicit product requirement; don't regress it.
+- The page scripts' `fetch()` POSTs add `'x-csrf-token': await getCsrfToken()` (from `csrf.js`) to the headers —
+  if you add another mutating fetch call on an EJS page, it needs that header or the request will 403.
 - Theming: colors live as CSS custom properties on `:root` (light values) with dark overrides under
-  `[data-theme="dark"]` in `public/style.css` — **not** `@media (prefers-color-scheme: dark)`. The actual light/
-  dark decision is made once by `public/theme-init.js` (reads `localStorage['postfalcon-theme']`, falls back to
-  `prefers-color-scheme`, stamps `data-theme` on `<html>` before paint) and toggled via the sidebar button wired
-  in `common.js`. If you add new themed colors, add both the light default and the `[data-theme="dark"]`
-  override — don't hardcode a hex value that only looks right in one theme.
-- The sidebar itself is intentionally always-dark regardless of theme (`--color-sidebar-bg`/`--color-sidebar-text`
-  are separate variables from the page background) — this was a deliberate choice, not an oversight. Anything
-  placed in the sidebar (buttons, links) needs to stay legible against a dark background in *both* themes, so
-  style it off the sidebar variables, not `--color-primary` (which does change with theme and can end up matching
-  the sidebar background — this already caused one bug with the logout button).
+  `[data-theme="dark"]` in `public/style.css` — **not** `@media (prefers-color-scheme: dark)`. The light/dark
+  decision is made once by `public/theme-init.js` (reads `localStorage['postfalcon-theme']`, falls back to
+  `prefers-color-scheme`, stamps `data-theme` on `<html>` before paint), shared with the React app. If you add
+  new themed colors, add both the light default and the `[data-theme="dark"]` override.
 
 **Testing**
 - Tests hit a real Postgres test database (`postfalcon_test` via `.env.test`) — no DB mocking. External HTTP (OAuth,
@@ -504,16 +496,16 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   in `app.js` behind `requireAuth`, and a test in the matching `tests/*.test.js` file. If it's meant for external
   scripts/agents (not just the Postfalcon frontend), mount it under `/api/v1`, add `apiLimiter`, and document it in
   `views/api-docs.ejs`.
-- **New page?** New `views/<name>.ejs` with the standard head boilerplate, matching `public/<name>.js`, add the
-  route in `routes/pages.js` behind `requirePageAuth`, add a sidebar nav link if it belongs in the main app shell.
-  A public/marketing/auth page instead includes `partials/site-header` (and skips `requirePageAuth`).
-  Load `<script src="/csrf.js">` before the page script (and before `common.js`, if used) if the page will ever
-  POST/PATCH/DELETE.
+- **New page?** A logged-in page is a React page (see "React front end": `web/src/pages/<name>.tsx`, SPA_PATHS, a
+  `<Route>`, a nav entry, and `requirePageAuth, serveWebApp` in `routes/pages.js`). A public/marketing/auth page is
+  a new `views/<name>.ejs` with the standard head boilerplate and `partials/site-header`, a matching
+  `public/<name>.js`, and `<script src="/csrf.js">` before it if the page will ever POST/PATCH/DELETE.
 - **New social platform?** Add/adjust its entry in `lib/platforms.js` (`status`, `connect`, badge/color). For a
   `live` one: write `lib/platforms/<id>.js` exporting `publish(post) -> platformPostId`, add the connect flow
   (OAuth router, or a `/api/<platform>/connect` token route like `routes/telegram.js`), mirror badge/color into
-  `public/common.js`'s `PLATFORM_META`, and add a bespoke connect block in `views/accounts.ejs` if `connect`
-  isn't `manual`. Tests: `tests/<platform>.test.js` for the connect route + a posting case in
+  `web/src/lib/platforms.ts`'s `PLATFORM_META` (and its mark into `platform-glyphs.ts`), and add a bespoke connect
+  form in `web/src/pages/accounts.tsx` if `connect` isn't `oauth`/`manual`. If the composer needs per-post choices
+  for it (like TikTok/YouTube), that's a panel in `web/src/components/composer/` with its rules tested there. Tests: `tests/<platform>.test.js` for the connect route + a posting case in
   `tests/scheduler.test.js`. Widen the `social_accounts.platform` CHECK in a new migration if the id is new.
   If the platform's API exposes engagement counts, also export `fetchMetrics(post) -> {views, likes,
   comments, shares}` (null for whatever it doesn't report) — scheduler.js picks it up automatically, no
@@ -531,10 +523,11 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   matched by the same id used in `AUTHORS`/frontmatter `author:`, re-checked on every request (no caching, no
   code change). Falls back to a plain initial-letter badge when no file matches. See
   `public/images/authors/README.md`.
-- **New user-facing message?** `showToast`/`confirmDialog`, never a native dialog.
-- **New color?** A CSS custom property with both a light default and a `[data-theme="dark"]` override.
-- **New external script?** Self-host it under `public/` (or `public/vendor/` via `copy-vendor.js`) — the CSP
-  won't allow a CDN `<script src>` or inline script.
+- **New user-facing message?** In React, `toast` (sonner) / `useConfirm()`; never a native dialog anywhere.
+- **New color?** A CSS custom property with both a light default and a `[data-theme="dark"]` override
+  (`web/src/index.css` for the app, `public/style.css` for the EJS pages).
+- **New front-end library?** Add it to `web/package.json` so Vite bundles it; on an EJS page, self-host it under
+  `public/` — the CSP won't allow a CDN `<script src>` or inline script.
 
 ## Suggestion
 

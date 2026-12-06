@@ -4,7 +4,7 @@
 @import '@fontsource-variable/geist-mono';
 /* User-picked accent colours, shared with the EJS pages. Its :root[data-accent] selectors
    outrank the theme's below, so the order doesn't matter. */
-@import '../../public/accent.css';
+@import './accent.css';
 
 /* public/theme-init.js stamps data-theme="light|dark" on <html> before paint (same localStorage
    key as the server-rendered pages), so dark: follows that attribute, not the media query. */

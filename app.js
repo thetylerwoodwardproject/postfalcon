@@ -42,7 +42,7 @@ import blogRouter from './routes/blog.js';
 import { isBlogEnabled } from './lib/blog.js';
 import { readInstanceSettings, resolveSettings, DEFAULT_SITE_NAME } from './lib/instanceSettings.js';
 import { billingConfigured } from './lib/billing.js';
-import { envConfigured, smtpConfigured } from './lib/config.js';
+import { envConfigured } from './lib/config.js';
 import analyticsRouter from './routes/analytics.js';
 import adminRouter from './routes/admin.js';
 import billingRouter from './routes/billing.js';
@@ -179,16 +179,13 @@ app.use(
 );
 app.use(passport.initialize());
 app.use(passport.session());
-// Lets views/partials/sidebar.ejs show the Admin link to admins only. Purely a convenience:
-// /admin/* and /api/admin/* enforce requireAdmin themselves (404 for everyone else).
+// For the server-rendered (public and auth) pages; the React app gets the same from
+// /api/app/bootstrap.
 app.use((req, res, next) => {
-  res.locals.isAdmin = Boolean(req.user?.is_admin);
   // False in self-hosted mode (no Stripe key): views drop pricing, trial and billing UI.
   res.locals.billingEnabled = billingConfigured();
   // Hides "Continue with Google" on login/signup when this instance has no Google OAuth app.
   res.locals.googleSignIn = envConfigured('GOOGLE_CLIENT_ID');
-  // No SMTP = verification emails are only logged, so don't nag people to click one.
-  res.locals.emailEnabled = smtpConfigured();
   next();
 });
 

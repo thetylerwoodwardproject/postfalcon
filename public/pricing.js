@@ -1,4 +1,4 @@
-// Standalone page script (no common.js): does its own CSRF-header fetch, like the auth pages.
+// Standalone page script: does its own CSRF-header fetch, like the auth pages.
 const messageEl = document.getElementById('pricing-message');
 
 function showMessage(text, kind = 'error') {

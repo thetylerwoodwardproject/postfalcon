@@ -132,12 +132,13 @@ describe('serving the React front end', () => {
     expect(res.headers['cache-control']).toContain('immutable');
   });
 
-  it("keeps the EJS page when there's no build", async () => {
+  it("says how to build the front end when there's no build", async () => {
     process.env.WEB_APP_DIST = path.join(dist, 'missing');
     try {
       const client = await signupAndLogin('no-spa@example.com');
       const res = await client.get('/settings');
-      expect(res.text).toContain('API access for agents');
+      expect(res.status).toBe(503);
+      expect(res.text).toContain('npm run build');
     } finally {
       process.env.WEB_APP_DIST = dist;
     }
