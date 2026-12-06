@@ -45,7 +45,7 @@ const ADMIN_NAV = [
 ];
 
 // A link to another React page stays in the app; anything else loads the EJS page.
-function AppLink({ href, className, children, onClick }: { href: string; className?: string; children: ReactNode; onClick?: () => void }) {
+export function AppLink({ href, className, children, onClick }: { href: string; className?: string; children: ReactNode; onClick?: () => void }) {
   const path = href.split('?')[0];
   if (SPA_PATHS.has(path)) {
     return (

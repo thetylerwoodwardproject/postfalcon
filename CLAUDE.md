@@ -262,7 +262,7 @@ tests/               vitest + supertest, one file per resource, run against a re
 ## React front end (web/, in progress)
 
 The logged-in pages are being rebuilt in React, phase by phase, per `docs/react-migration-plan.md` (each phase its
-own PR; public/auth pages stay EJS). Moved so far: **Settings** (phase 1), **Accounts** and **Analytics** (phase 2). `web/` is its own npm package: Vite +
+own PR; public/auth pages stay EJS). Moved so far: **Settings** (phase 1), **Accounts** and **Analytics** (phase 2), the five **admin pages** (phase 3, `web/src/pages/admin-*.tsx`, shared bits in `components/admin.tsx`; their routes chain `requireAdmin, serveWebApp`). `web/` is its own npm package: Vite +
 React 19 + TypeScript, Tailwind v4, shadcn/ui components hand-copied into `web/src/components/ui/` (the shadcn
 registry isn't reachable from every dev environment; they're plain source, ours to edit), TanStack Query, React
 Router, Sonner. `npm run build` (root) installs and builds it into `web/dist`; deploy.sh and the Dockerfile's `web`

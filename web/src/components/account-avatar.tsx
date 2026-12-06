@@ -3,6 +3,19 @@ import { PLATFORM_GLYPH_SVG } from '@/lib/platform-glyphs';
 import { PLATFORM_META, type SocialAccount } from '@/lib/platforms';
 import { cn } from '@/lib/utils';
 
+// The platform's glyph on its brand colour; `size` is the tile's Tailwind size class.
+export function PlatformBadge({ platform, size = 'size-6', glyph = 'size-3.5' }: { platform: string; size?: string; glyph?: string }) {
+  return (
+    <span
+      className={`flex ${size} shrink-0 items-center justify-center rounded-md text-white`}
+      style={{ background: PLATFORM_META[platform]?.color ?? '#666' }}
+      title={PLATFORM_META[platform]?.name ?? platform}
+    >
+      <PlatformGlyph platform={platform} className={glyph} />
+    </span>
+  );
+}
+
 export function PlatformGlyph({ platform, className }: { platform: string; className?: string }) {
   const svg = PLATFORM_GLYPH_SVG[platform];
   if (!svg) return <span className={className}>{PLATFORM_META[platform]?.label ?? '?'}</span>;
