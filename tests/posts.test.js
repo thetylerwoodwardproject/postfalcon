@@ -717,6 +717,29 @@ describe('editing post media', () => {
     expect((await client.get(`/api/v1/posts/${post.id}`)).body.media).toHaveLength(0);
     expect((await client.delete(`/api/v1/posts/${post.id}/media/${post.media[0].id}`)).status).toBe(404);
   });
+
+  it('reorders media, and only with every id listed once', async () => {
+    const client = await loginNewUser();
+    const post = await draftWithImage(client);
+    const added = await client
+      .post(`/api/v1/posts/${post.id}/media`)
+      .attach('media', Buffer.from('b'), 'b.jpg')
+      .attach('media', Buffer.from('c'), 'c.jpg');
+    const [a, b, c] = added.body.media.map((m) => m.id);
+
+    const res = await client.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids: [c, a, b] });
+    expect(res.status).toBe(200);
+    expect(res.body.media.map((m) => m.id)).toEqual([c, a, b]);
+    expect((await client.get(`/api/v1/posts/${post.id}`)).body.media.map((m) => m.id)).toEqual([c, a, b]);
+
+    for (const media_ids of [[a, b], [a, a, b], [a, b, c + 999]]) {
+      expect((await client.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids })).status).toBe(400);
+    }
+    const other = await loginNewUser();
+    expect((await other.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids: [a, b, c] })).status).toBe(404);
+    await pool.query("UPDATE posts SET status = 'posted' WHERE id = $1", [post.id]);
+    expect((await client.put(`/api/v1/posts/${post.id}/media/order`).send({ media_ids: [a, b, c] })).status).toBe(409);
+  });
 });
 
 describe('media_urls', () => {

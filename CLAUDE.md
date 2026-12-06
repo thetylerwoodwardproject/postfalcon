@@ -272,8 +272,7 @@ tests/               vitest + supertest, one file per resource, run against a re
 
 ## React front end (web/)
 
-Every logged-in page is a React app, built phase by phase per `docs/react-migration-plan.md` (phases 1-5 done; phase 6,
-media editor extras, is next): Dashboard + composer (`web/src/pages/dashboard.tsx`, `web/src/components/composer/`),
+Every logged-in page is a React app, built phase by phase per `docs/react-migration-plan.md` (all six phases done): Dashboard + composer (`web/src/pages/dashboard.tsx`, `web/src/components/composer/`),
 Accounts, Analytics, Settings and the five admin pages (`web/src/pages/admin-*.tsx`, shared bits in
 `components/admin.tsx`). The dashboard uses FullCalendar's React package with our own toolbar, drafts dragged on via
 its `Draggable`, the composer as a Dialog (full screen on phones) that asks before dropping unsaved work, and a live
@@ -411,9 +410,13 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   (`getStripe()` in `lib/billing.js`); tests mock the `stripe` module and set `STRIPE_PRICE_*` env in a `beforeAll`.
 - Post media: up to 10 per post, multipart `media` and/or `media_urls` (downloaded by lib/remoteMedia.js into the
   multer staging dir as multer-shaped files, so storeUploadedFiles() etc. treat them the same), `alt_texts` matching
-  files then URLs. `POST /api/v1/posts/:id/media`, `PATCH`/`DELETE /api/v1/posts/:id/media/:mediaId` change an
-  existing post's media until it's `posting`/`posted` (409 `post_not_editable`); the dashboard's edit dialog uses
-  them (removals, alt text, then uploads, all before the post's own PATCH so a post-now never goes out half-done).
+  files then URLs. `POST /api/v1/posts/:id/media`, `PATCH`/`DELETE /api/v1/posts/:id/media/:mediaId` and
+  `PUT /api/v1/posts/:id/media/order` (`media_ids`, every id once) change an existing post's media until it's
+  `posting`/`posted` (409 `post_not_editable`); the composer's media editor (`components/composer/media.tsx`:
+  reorder by drag, files and links, per-tile upload progress, removals held until Save with Undo, missing alt text
+  warning) saves removals, alt text, uploads, then the order, all before the post's own PATCH so a post-now never
+  goes out half-done. A new cross-post is created first and then reordered per channel, since the server stores a
+  request's files before its links.
 - Cross-posting: `POST /api/v1/posts` takes `social_account_ids` (JSON array / repeated field / single) as well
   as `social_account_id`. It writes one `posts` row per channel sharing a `crosspost_group_id`; the first keeps
   the uploaded files, the rest get copied media (so per-post media cleanup can't orphan another's file). N>1
