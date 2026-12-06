@@ -154,8 +154,8 @@ Run the commands below from the install folder (`~/postfalcon` for the installer
 - Backups run every night at 03:30 (server time) into the `backups` volume; the last 7 are
   kept. Set the `S3_*` settings to copy each one to a bucket as well. Admin → Overview tells
   you if they stop, and lists them with **Back up now**, **Download** and **Delete**.
-- With a bucket, set `S3_QUOTA_GB` to how much storage your plan includes (250 for Linode's $5
-  Object Storage, for example). Buckets can't report their own quota, so Admin → Overview uses it
+- With a bucket, set `S3_QUOTA_GB` to how much storage your plan includes, as a plain number of GB
+  with no unit (`S3_QUOTA_GB=250` for Linode's $5 Object Storage, not `250GB`). Buckets can't report their own quota, so Admin → Overview uses it
   to show how full the bucket is.
 - Keep a copy somewhere other than the server: download one now and then, or set up a bucket.
 - Restore one (or follow "How to restore a backup" on Overview):
