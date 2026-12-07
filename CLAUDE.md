@@ -228,8 +228,8 @@ public/style.css     The EJS pages' stylesheet, CSS custom properties for themin
                      Only the public/auth pages use it (the old in-app rules were pruned after the React
                      cutover); the React app's styles live in web/src/index.css.
 web/                 The React app for every logged-in page — see "React front end" below
-lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
-                     (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
+lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 9 MCP tools
+                     (list_accounts/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
                      remove_post_media/get_analytics_summary) are defined, each a thin call against
                      Postcaster's own REST API. Media items take a `url` (sent on as media_urls: the
                      server downloads it via lib/remoteMedia.js, which refuses private/loopback
