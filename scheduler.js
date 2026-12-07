@@ -249,6 +249,36 @@ export async function refreshStoredPlatformData() {
   return { checked: accounts.length, revoked };
 }
 
+// Daily avatar resync for every account whose adapter exports fetchAvatar(account): pictures
+// change, and some links (TikTok's signed CDN URLs) expire within days. A lookup that fails or
+// finds no picture leaves the stored one alone, so a bad day never blanks an avatar. Same
+// per-account isolation as the other refreshes.
+export async function refreshAvatars() {
+  const platforms = PLATFORM_IDS.filter((id) => getAdapter(id)?.fetchAvatar && !isPlatformPaused(id));
+  if (platforms.length === 0) return { checked: 0, updated: 0, failed: 0 };
+  const { rows: accounts } = await pool.query(
+    `SELECT id, platform, external_account_id, access_token, refresh_token, token_expires_at, metadata, avatar_url
+     FROM social_accounts WHERE platform = ANY($1) ORDER BY id`,
+    [platforms]
+  );
+
+  let updated = 0;
+  let failed = 0;
+  for (const account of accounts) {
+    try {
+      const url = await getAdapter(account.platform).fetchAvatar(account);
+      if (url && url !== account.avatar_url) {
+        await pool.query('UPDATE social_accounts SET avatar_url = $2 WHERE id = $1', [account.id, url]);
+        updated++;
+      }
+    } catch (err) {
+      failed++;
+      logger.warn({ err, socialAccountId: account.id, platform: account.platform }, 'avatar refresh failed');
+    }
+  }
+  return { checked: accounts.length, updated, failed };
+}
+
 // The per-minute cron tick. Never lets two publishing runs overlap: a run can outlast a minute
 // (an Instagram Reel or TikTok video can take minutes to process), and processDuePosts() picks
 // up every 'scheduled' due post, including ones an earlier, still-running run has selected but
@@ -323,6 +353,14 @@ export function startScheduler() {
       .catch((err) => logger.error({ err }, 'stored platform data refresh error'));
   });
 
+  cron.schedule('45 4 * * *', () => {
+    refreshAvatars()
+      .then((result) => {
+        if (result.checked > 0) logger.info(result, 'avatar refresh');
+      })
+      .catch((err) => logger.error({ err }, 'avatar refresh error'));
+  });
+
   // Admin alert emails (lib/alerts.js): problems that need a person, announced when they start,
   // reminded daily, reported when they clear.
   cron.schedule('*/10 * * * *', () => {
@@ -346,6 +384,6 @@ export function startScheduler() {
   });
 
   logger.info(
-    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, admin alerts and backups run on their own schedules.'
+    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, avatar refresh, admin alerts and backups run on their own schedules.'
   );
 }
