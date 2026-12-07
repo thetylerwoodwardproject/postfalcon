@@ -384,7 +384,7 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   spikes — with `admin_alerts` (migration 031) and emails all admins once on start, daily while active, once on
   resolve (instance setting `alert_emails`). Activity -> Server errors reads `server_errors`, filled by a pino
   `logMethod` hook in lib/logger.js for every error/fatal line (lib/errorLog.js; rate-capped, pruned at 30 days,
-  inert under test since the test logger is silent), Version (lib/version.js: running commit read from .git files
+  inert under test since the test logger is silent), Download diagnostics (`GET /api/admin/diagnostics?days=`, lib/diagnostics.js: one JSON file of setup checks, failed posts with their platform error, reconnects and server errors for sharing when troubleshooting; no post text, emails or tokens, and free text goes through `redact()`), Version (lib/version.js: running commit read from .git files
   — .dockerignore lets HEAD/refs through — vs GitHub main via the API, cached 6h, `UPDATE_CHECK=false` to disable;
   plus `pendingMigrations()`, also a red setup check), and Failed posts across all customers with bulk retry
   (status back to 'scheduled', same as a user's own retry; last 7 days only),
