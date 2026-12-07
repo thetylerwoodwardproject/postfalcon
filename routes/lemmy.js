@@ -4,7 +4,8 @@ import { pool } from '../db/pool.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { logProductEvent } from '../lib/activityLog.js';
-import { lemmyLogin, lemmyResolveCommunity } from '../lib/platforms/lemmy.js';
+import { lemmyLogin, lemmyCommunityInfo } from '../lib/platforms/lemmy.js';
+import { sanitizeUrl } from '../lib/url.js';
 
 const router = Router();
 
@@ -66,8 +67,9 @@ router.post(
     }
 
     let communityId;
+    let communityIcon = null;
     try {
-      communityId = await lemmyResolveCommunity(base, jwt, community);
+      ({ id: communityId, icon: communityIcon } = await lemmyCommunityInfo(base, jwt, community));
     } catch {
       return res.status(400).json({
         error: 'invalid_community',
@@ -78,13 +80,16 @@ router.post(
     const meRes = await fetch(`${base}/site`, { headers: { Authorization: `Bearer ${jwt}` } });
     const me = (await meRes.json().catch(() => ({}))).my_user?.local_user_view?.person;
     const personId = me?.id ?? username;
+    // The person's own picture, else the community's icon, so the account isn't a bare initial.
+    const avatarUrl = sanitizeUrl(me?.avatar) || sanitizeUrl(communityIcon);
     const displayName = `${username}@${instance} → !${community}`;
 
     const result = await pool.query(
-      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, metadata)
-       VALUES ($1, 'lemmy', $2, $3, $4, $5)
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, metadata, avatar_url)
+       VALUES ($1, 'lemmy', $2, $3, $4, $5, $6)
        ON CONFLICT (platform, external_account_id)
-       DO UPDATE SET display_name = EXCLUDED.display_name, access_token = EXCLUDED.access_token, metadata = EXCLUDED.metadata
+       DO UPDATE SET display_name = EXCLUDED.display_name, access_token = EXCLUDED.access_token, metadata = EXCLUDED.metadata,
+         avatar_url = COALESCE(EXCLUDED.avatar_url, social_accounts.avatar_url)
        RETURNING id, (xmax = 0) AS inserted`,
       [
         req.user.id,
@@ -92,6 +97,7 @@ router.post(
         `${personId}@${instance}!${communityId}`,
         jwt,
         JSON.stringify({ instance, username, community, community_id: communityId, auth: 'jwt', api_version: version }),
+        avatarUrl,
       ]
     );
     if (result.rows[0].inserted) {

@@ -130,6 +130,27 @@ function AlertsSection() {
   );
 }
 
+function AvatarsSection() {
+  const refresh = useMutation({
+    mutationFn: () => api<{ checked: number; updated: number; failed: number }>('/api/admin/avatars/refresh', { method: 'POST' }),
+    onSuccess: (r) => {
+      const msg = r.checked === 0 ? 'No accounts to check.' : `Checked ${r.checked} account(s): ${r.updated} updated${r.failed ? `, ${r.failed} couldn't be reached` : ''}.`;
+      if (r.failed) toast.warning(msg);
+      else toast.success(msg);
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+  return (
+    <Section title="Account pictures" description="Every connected account's picture is re-read from its platform daily at 04:45 (server time), since pictures change and some links expire. Run it now after a change.">
+      <div>
+        <Button variant="outline" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
+          {refresh.isPending ? 'Refreshing…' : 'Refresh pictures now'}
+        </Button>
+      </div>
+    </Section>
+  );
+}
+
 function SetupSection({ setup }: { setup: Part<Setup> }) {
   return (
     <Section title="Setup" description="Settings to fix before (or after) launch. Red is broken now; amber is a test or temporary setting.">
@@ -577,6 +598,7 @@ export default function AdminOverviewPage() {
       {data && <SetupSection setup={data.setup} />}
       {data && <PublishingSection p={data.publishing} />}
       <BackupsSection />
+      <AvatarsSection />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2 lg:gap-6">
         <EmailSection />
         {data && <StorageSection s={data.storage} />}

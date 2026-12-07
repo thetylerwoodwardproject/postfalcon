@@ -953,6 +953,21 @@ describe('admin alerts', () => {
   });
 });
 
+describe('admin avatar refresh', () => {
+  it('lets an admin resync account pictures now, and nobody else', async () => {
+    const admin = await signupAndLogin('admin-avatars@example.com');
+    await makeAdmin('admin-avatars@example.com');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({}), { status: 200 })));
+    const res = await admin.post('/api/admin/avatars/refresh');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(expect.objectContaining({ checked: expect.any(Number), updated: expect.any(Number), failed: expect.any(Number) }));
+    vi.unstubAllGlobals();
+
+    const other = await signupAndLogin('not-admin-avatars@example.com');
+    expect((await other.post('/api/admin/avatars/refresh')).status).toBe(404);
+  });
+});
+
 describe('admin version', () => {
   afterEach(async () => {
     const { clearUpdateCache } = await import('../lib/version.js');

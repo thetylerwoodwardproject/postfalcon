@@ -23,6 +23,7 @@ import { envConfigured, smtpConfigured } from '../lib/config.js';
 import { createToken } from '../lib/tokens.js';
 import { sendMail, sendTestMail } from '../lib/mailer.js';
 import { deleteUserAccount } from '../lib/accounts.js';
+import { refreshAvatars } from '../lib/avatars.js';
 import { listLocalBackups, runBackup, backupDir, deleteBackup } from '../lib/backup.js';
 import { s3Enabled, saveMedia, deleteMedia } from '../lib/storage.js';
 import { listServerErrors } from '../lib/errorLog.js';
@@ -718,6 +719,16 @@ router.post(
   asyncHandler(async (req, res) => {
     const result = await checkAlerts();
     res.json({ ...result, alerts: await activeAlerts() });
+  })
+);
+
+// Overview -> Account pictures: the same resync as the daily 04:45 job, on demand.
+router.post(
+  '/avatars/refresh',
+  asyncHandler(async (req, res) => {
+    const result = await refreshAvatars();
+    await logAdminAction(req, req.user.id, 'admin_avatars_refreshed', result);
+    res.json(result);
   })
 );
 

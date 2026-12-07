@@ -10,6 +10,9 @@ import { cleanupOldMedia } from './lib/mediaCleanup.js';
 import { cleanupOldActivityLogs, logProductEvent } from './lib/activityLog.js';
 import { logger } from './lib/logger.js';
 import { getAdapter, PLATFORM_IDS, PLATFORMS, isPlatformPaused } from './lib/platforms.js';
+import { refreshAvatars } from './lib/avatars.js';
+
+export { refreshAvatars };
 import { deliverWebhooks } from './lib/webhooks.js';
 import { looksLikeAuthFailure, markNeedsReconnect, clearNeedsReconnect } from './lib/reconnect.js';
 
@@ -323,6 +326,14 @@ export function startScheduler() {
       .catch((err) => logger.error({ err }, 'stored platform data refresh error'));
   });
 
+  cron.schedule('45 4 * * *', () => {
+    refreshAvatars()
+      .then((result) => {
+        if (result.checked > 0) logger.info(result, 'avatar refresh');
+      })
+      .catch((err) => logger.error({ err }, 'avatar refresh error'));
+  });
+
   // Admin alert emails (lib/alerts.js): problems that need a person, announced when they start,
   // reminded daily, reported when they clear.
   cron.schedule('*/10 * * * *', () => {
@@ -346,6 +357,6 @@ export function startScheduler() {
   });
 
   logger.info(
-    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, admin alerts and backups run on their own schedules.'
+    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, avatar refresh, admin alerts and backups run on their own schedules.'
   );
 }

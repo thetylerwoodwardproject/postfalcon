@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pool } from '../db/pool.js';
-import { processDuePosts, refreshPostMetrics, refreshStoredPlatformData, tickDuePosts } from '../scheduler.js';
+import { processDuePosts, refreshAvatars, refreshPostMetrics, refreshStoredPlatformData, tickDuePosts } from '../scheduler.js';
 import { uploadDir } from '../middleware/upload.js';
 import { clearLinkPreviewCache } from '../lib/linkPreview.js';
 
@@ -2344,5 +2344,43 @@ describe('reconnect flagging', () => {
 
     const { rows } = await pool.query('SELECT needs_reconnect_at FROM social_accounts WHERE id = $1', [accountId]);
     expect(rows[0].needs_reconnect_at).toBeNull();
+  });
+});
+
+describe('refreshAvatars', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function account(email, platform, externalId, extra = {}) {
+    const userId = await createUser(email);
+    const { rows } = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, metadata, avatar_url)
+       VALUES ($1, $2, 'acct', $3, 'tok', $4, $5) RETURNING id`,
+      [userId, platform, externalId, JSON.stringify(extra.metadata ?? {}), extra.avatar ?? null]
+    );
+    return rows[0].id;
+  }
+  const avatarOf = async (id) => (await pool.query('SELECT avatar_url FROM social_accounts WHERE id = $1', [id])).rows[0].avatar_url;
+
+  it('updates a changed picture, leaves a failed or empty lookup alone', async () => {
+    const bsky = await account('av-bsky@example.com', 'bluesky', 'did:plc:av1', { avatar: 'https://old.example/a.jpg' });
+    const masto = await account('av-masto@example.com', 'mastodon', 'av-m1', { metadata: { instance: 'mastodon.example' }, avatar: 'https://old.example/m.jpg' });
+    const pin = await account('av-fb@example.com', 'facebook', 'page-1', { avatar: 'https://old.example/f.jpg' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        const u = new URL(String(url));
+        if (u.pathname === '/xrpc/app.bsky.actor.getProfile') return jsonResponse({ avatar: 'https://cdn.bsky.example/new.jpg' });
+        if (u.host === 'mastodon.example') return jsonResponse({ error: 'boom' }, 500);
+        if (u.host === 'graph.facebook.com') return jsonResponse({ picture: { data: {} } });
+        throw new Error(`unexpected fetch: ${u}`);
+      })
+    );
+
+    const result = await refreshAvatars();
+    expect(result).toMatchObject({ updated: 1, failed: 1 });
+    expect(await avatarOf(bsky)).toBe('https://cdn.bsky.example/new.jpg');
+    expect(await avatarOf(masto)).toBe('https://old.example/m.jpg');
+    expect(await avatarOf(pin)).toBe('https://old.example/f.jpg');
   });
 });
