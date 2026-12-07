@@ -4,9 +4,11 @@ Social media post scheduler. Node.js/Express backend, Postgres. The logged-in ap
 `web/` (see "React front end" below); the public and auth pages (landing, blog, API docs, legal, login,
 signup, password reset, the OAuth consent screen) are EJS server-rendered views with small vanilla JS scripts. Users connect social accounts (live: Mastodon, Bluesky, Pixelfed, Lemmy, Facebook, Instagram,
 Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn — Pixelfed (`routes/pixelfed.js`, Mastodon-style OAuth that reuses
-the `mastodon_apps` table; image required) and Lemmy (`routes/lemmy.js`, no OAuth/app passwords: a bot account's username +
-password kept in `access_token`, one community per connected account in `metadata`, per-post `lemmy_options` title/url/nsfw,
-fresh login on every publish and API v3 then v4 probing) need no developer app; LinkedIn is still `unlisted` in the registry, i.e. off by
+the `mastodon_apps` table; image required) and Lemmy (`routes/lemmy.js`, no OAuth/app passwords: the connect form signs in once
+with username + password (+ the 2FA code when the account has 2FA) and only the resulting JWT is kept in `access_token`,
+never the password or code; `metadata.auth='jwt'`, one community per connected account in `metadata`, per-post `lemmy_options`
+title/url/nsfw, API v3 then v4 probed at login and remembered in `metadata.api_version`; a revoked JWT surfaces as a `(401)`
+and the usual reconnect; rows from before (no `metadata.auth`) still hold the password and log in per call) need no developer app; LinkedIn is still `unlisted` in the registry, i.e. off by
 default, and was switched on in prod from Admin → Platforms once its developer app existed; built but `unlisted` and
 not offered anywhere yet: X under the id `x` (`lib/platforms/x.js` + `routes/x.js`, OAuth 2.0 PKCE, text +
 up to 4 images; unlisted until there's an X app on a paid API plan, since X charges for posting). The old `twitter`

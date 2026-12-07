@@ -19,13 +19,21 @@ const connectSchema = z.object({
   instance: z.string().trim().min(1).max(255),
   username: z.string().trim().min(1).max(255),
   password: z.string().min(1).max(1000),
+  // The account's current 2FA code, when it has 2FA on. Used for this one login, never stored.
+  totp: z
+    .string()
+    .trim()
+    .regex(/^\d{6,8}$/, 'the 2FA code is the 6 digits from your authenticator app')
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   // "community" or "community@other.instance"
   community: z.string().trim().min(1).max(255),
 });
 
-// Lemmy has no OAuth, app passwords or API keys, so the user gives us the login of a (preferably
-// dedicated, no 2FA) account on their instance. We verify it and the community by really logging
-// in before storing anything. The password lives in access_token; the adapter logs in per post.
+// Lemmy has no OAuth, app passwords or API keys, so the user signs in here once (password and, if
+// 2FA is on, the current code). We verify the login and the community, then keep only the
+// resulting session token in access_token. The password and the code are used for that one
+// request and never stored, so 2FA can stay on.
 router.post(
   '/connect',
   validate(connectSchema),
@@ -34,14 +42,23 @@ router.post(
     if (!instance) {
       return res.status(400).json({ error: 'invalid_instance', message: 'Enter a valid Lemmy instance, e.g. lemmy.world.' });
     }
-    const { username, password } = req.body;
+    const { username, password, totp } = req.body;
     const community = req.body.community.replace(/^!/, '');
 
     let base;
     let jwt;
+    let version;
     try {
-      ({ base, jwt } = await lemmyLogin(instance, username, password));
-    } catch {
+      ({ base, jwt, version } = await lemmyLogin(instance, username, password, totp));
+    } catch (err) {
+      if (/totp/i.test(err.lemmyError || '')) {
+        return res.status(400).json({
+          error: totp ? 'invalid_totp' : 'totp_required',
+          message: totp
+            ? 'Lemmy did not accept that 2FA code. Codes change every 30 seconds, so try the current one.'
+            : 'This account has 2FA on. Enter the current code from your authenticator app.',
+        });
+      }
       return res.status(400).json({
         error: 'invalid_credentials',
         message: 'Lemmy did not accept that username and password.',
@@ -73,8 +90,8 @@ router.post(
         req.user.id,
         displayName,
         `${personId}@${instance}!${communityId}`,
-        password,
-        JSON.stringify({ instance, username, community, community_id: communityId }),
+        jwt,
+        JSON.stringify({ instance, username, community, community_id: communityId, auth: 'jwt', api_version: version }),
       ]
     );
     if (result.rows[0].inserted) {

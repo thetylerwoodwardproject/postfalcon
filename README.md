@@ -256,7 +256,7 @@ Restart the app after editing `.env`: `docker compose up -d`, or `pm2 reload pos
 | Bluesky         | No                     | Users connect with an app password                                            |
 | Telegram        | No                     | Users connect their own bot to a channel                                      |
 | Pixelfed        | No                     | Works with any server that has OAuth on; every post needs an image            |
-| Lemmy           | No                     | Lemmy has no app passwords, so users connect a dedicated account's login (no 2FA) and one community per connection |
+| Lemmy           | No                     | Lemmy has no app passwords, so users sign in once (2FA code supported) and only the session token is kept; one community per connection |
 | Facebook, Instagram | Yes (one Meta app) | Other people can connect only after Meta's App Review and business verification |
 | Threads         | Yes (separate Meta app) | Same App Review process                                                      |
 | YouTube         | Yes (Google Cloud)     | Unverified apps only allow listed test users; uploads are private until Google's YouTube API audit |

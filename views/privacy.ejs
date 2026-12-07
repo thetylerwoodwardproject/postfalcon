@@ -44,8 +44,8 @@
       <p><strong>Connected social accounts:</strong> when you connect a platform (Mastodon, Bluesky,
       Pixelfed, Lemmy, Facebook, Instagram, Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn, or X), we store the
       OAuth access token (and refresh token, where the platform issues one) needed to publish on
-      your behalf (for Lemmy, which has no tokens you can hand out, the login of the account you
-      connect), along with the account's display name and platform-assigned id. We request only
+      your behalf (for Lemmy, which has no app tokens, the session token Lemmy gives us when you sign
+      in once; we never store your Lemmy password or 2FA code), along with the account's display name and platform-assigned id. We request only
       the minimum permissions each platform requires for posting and, where available, reading back
       engagement metrics — never permissions to read your DMs, contacts, or unrelated account data.</p>
       <p><strong>Content you create:</strong> post text, uploaded media (images/video), schedules,

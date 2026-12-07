@@ -21,11 +21,18 @@ async function loginNewUser() {
   return client;
 }
 
-function mockLemmy({ loginOk = true, communityFound = true } = {}) {
-  return vi.fn(async (url) => {
+// requireTotp: the account has 2FA, so the login only works with the right code ('123456').
+function mockLemmy({ loginOk = true, communityFound = true, requireTotp = false } = {}) {
+  return vi.fn(async (url, options) => {
     const u = String(url);
     if (u.endsWith('/api/v3/user/login')) {
-      return loginOk ? jsonResponse({ jwt: 'jwt-1' }) : jsonResponse({ error: 'incorrect_login' }, 400);
+      if (!loginOk) return jsonResponse({ error: 'incorrect_login' }, 400);
+      if (requireTotp) {
+        const sent = JSON.parse(options.body).totp_2fa_token;
+        if (!sent) return jsonResponse({ error: 'missing_totp_token' }, 400);
+        if (sent !== '123456') return jsonResponse({ error: 'incorrect_totp_token' }, 400);
+      }
+      return jsonResponse({ jwt: 'jwt-1' });
     }
     if (u.includes('/api/v3/community?name=')) {
       return communityFound
@@ -58,6 +65,46 @@ describe('lemmy connect', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('keeps the session token, never the password', async () => {
+    const client = await loginNewUser();
+    vi.stubGlobal('fetch', mockLemmy());
+
+    const res = await client.post('/api/lemmy/connect').send(body);
+    expect(res.status).toBe(201);
+    const { rows } = await pool.query('SELECT access_token, metadata FROM social_accounts WHERE id = $1', [res.body.id]);
+    expect(rows[0].access_token).toBe('jwt-1');
+    expect(JSON.stringify(rows[0])).not.toContain('hunter2');
+    expect(rows[0].metadata).toMatchObject({ auth: 'jwt', api_version: 'v3' });
+  });
+
+  it('connects an account with 2FA by sending the current code, and never stores it', async () => {
+    const client = await loginNewUser();
+    const fetchMock = mockLemmy({ requireTotp: true });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await client.post('/api/lemmy/connect').send({ ...body, totp: '123456' });
+    expect(res.status).toBe(201);
+    const { rows } = await pool.query('SELECT access_token, metadata FROM social_accounts WHERE id = $1', [res.body.id]);
+    expect(rows[0].access_token).toBe('jwt-1');
+    expect(JSON.stringify(rows[0])).not.toContain('123456');
+  });
+
+  it('asks for the 2FA code when the account needs one', async () => {
+    const client = await loginNewUser();
+    vi.stubGlobal('fetch', mockLemmy({ requireTotp: true }));
+    const res = await client.post('/api/lemmy/connect').send(body);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('totp_required');
+  });
+
+  it('rejects a wrong 2FA code', async () => {
+    const client = await loginNewUser();
+    vi.stubGlobal('fetch', mockLemmy({ requireTotp: true }));
+    const res = await client.post('/api/lemmy/connect').send({ ...body, totp: '000000' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_totp');
+  });
+
   it('stores the account and its community after logging in', async () => {
     const client = await loginNewUser();
     vi.stubGlobal('fetch', mockLemmy());
@@ -70,12 +117,14 @@ describe('lemmy connect', () => {
       [res.body.id]
     );
     expect(rows[0].platform).toBe('lemmy');
-    expect(rows[0].access_token).toBe('hunter2');
+    expect(rows[0].access_token).toBe('jwt-1');
     expect(rows[0].metadata).toEqual({
       instance: 'lemmy.example',
       username: 'bot',
       community: 'technology',
       community_id: 77,
+      auth: 'jwt',
+      api_version: 'v3',
     });
   });
 

@@ -1862,6 +1862,54 @@ describe('pixelfed and lemmy publishing', () => {
     expect(rows[0]).toMatchObject({ status: 'posted', platform_post_id: '555' });
   });
 
+  it('posts with a stored Lemmy session token without logging in', async () => {
+    const userId = await createUser('scheduler-lemmy-jwt@example.com');
+    const accountId = await createAccount(
+      userId,
+      'lemmy',
+      { instance: 'lemmy.example', username: 'bot', community: 'technology', community_id: 77, auth: 'jwt', api_version: 'v3' },
+      'stored-jwt'
+    );
+    const postId = await createScheduledPost(userId, accountId, 'A title\nthe body');
+
+    const fetchMock = vi.fn(async (url, options) => {
+      const u = String(url);
+      if (u === 'https://lemmy.example/api/v3/post') {
+        expect(options.headers.Authorization).toBe('Bearer stored-jwt');
+        return jsonResponse({ post_view: { post: { id: 556 } } });
+      }
+      throw new Error(`unexpected fetch: ${u}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await processDuePosts();
+
+    const { rows } = await pool.query('SELECT status, platform_post_id FROM posts WHERE id = $1', [postId]);
+    expect(rows[0]).toMatchObject({ status: 'posted', platform_post_id: '556' });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/user/login'))).toBe(false);
+  });
+
+  it('flags a Lemmy account for reconnect when its session token is refused', async () => {
+    const userId = await createUser('scheduler-lemmy-jwt-401@example.com');
+    const accountId = await createAccount(
+      userId,
+      'lemmy',
+      { instance: 'lemmy.example', username: 'bot', community: 'technology', community_id: 77, auth: 'jwt', api_version: 'v3' },
+      'revoked-jwt'
+    );
+    const postId = await createScheduledPost(userId, accountId, 'A title\nthe body');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: 'not_logged_in' }, 400))
+    );
+    await processDuePosts();
+
+    const post = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
+    expect(post.rows[0].status).toBe('failed');
+    const account = await pool.query('SELECT needs_reconnect_at FROM social_accounts WHERE id = $1', [accountId]);
+    expect(account.rows[0].needs_reconnect_at).not.toBeNull();
+  });
+
   it('flags a Lemmy account for reconnect when the login is refused', async () => {
     const userId = await createUser('scheduler-lemmy-401@example.com');
     const accountId = await createAccount(
