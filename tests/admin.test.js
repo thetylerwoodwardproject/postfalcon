@@ -1230,3 +1230,42 @@ describe('admin logo', () => {
     ).toBe(404);
   });
 });
+
+describe('admin diagnostics', () => {
+  it('downloads a report with failed posts and errors, minus secrets, for admins only', async () => {
+    const { redact } = await import('../lib/diagnostics.js');
+    expect(redact('Bearer abcdefghijklmnopqrstuv failed for me@example.com')).toBe('Bearer [redacted] failed for [email]');
+    expect(redact('{"access_token":"sekret-value-123"}')).not.toContain('sekret-value-123');
+    expect(redact('token pf_abcdefghijklmnopqrstuvwx')).toContain('pf_[redacted]');
+
+    const admin = await signupAndLogin('admin-diag@example.com');
+    await makeAdmin('admin-diag@example.com');
+    const { rows: u } = await pool.query("SELECT id FROM users WHERE email = 'admin-diag@example.com'");
+    const { rows: a } = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+       VALUES ($1, 'mastodon', '@diag@example.social', 'diag-1', 'super-secret-token') RETURNING id`,
+      [u[0].id]
+    );
+    await pool.query(
+      `INSERT INTO posts (user_id, social_account_id, content, status, scheduled_for, error_message)
+       VALUES ($1, $2, 'private words', 'failed', now(), 'Mastodon post failed (422): Bearer abcdefghijklmnopqrstuv')`,
+      [u[0].id, a[0].id]
+    );
+
+    const res = await admin.get('/api/admin/diagnostics?days=3');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toMatch(/attachment; filename="postcaster-diagnostics-\d{4}-\d{2}-\d{2}\.json"/);
+    const text = res.text;
+    expect(text).not.toContain('super-secret-token');
+    expect(text).not.toContain('private words');
+    expect(text).not.toContain('abcdefghijklmnopqrstuv');
+    expect(text).not.toContain('admin-diag@example.com');
+    const body = JSON.parse(text);
+    expect(body.window_days).toBe(3);
+    expect(body.failed_posts.some((p) => /422/.test(p.error_message))).toBe(true);
+    expect(body.app).toHaveProperty('node');
+
+    const other = await signupAndLogin('not-admin-diag@example.com');
+    expect((await other.get('/api/admin/diagnostics')).status).toBe(404);
+  });
+});

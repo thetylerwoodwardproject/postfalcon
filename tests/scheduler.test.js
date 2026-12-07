@@ -117,6 +117,67 @@ describe('scheduler', () => {
     await fs.unlink(path.join(uploadDir, filename)).catch(() => {});
   });
 
+  describe('Mastodon media still processing', () => {
+    async function mediaPost(email) {
+      const userId = await createUser(email);
+      const accountId = await createMastodonAccount(userId);
+      const filename = `test-${crypto.randomUUID()}.mp4`;
+      await fs.writeFile(path.join(uploadDir, filename), 'fake-video-bytes');
+      const postId = await createScheduledPost(userId, accountId, 'clip toot');
+      await createPostMedia(postId, { url: `${process.env.BASE_URL}/uploads/${filename}`, mediaType: 'video' });
+      return { postId, filename };
+    }
+
+    it('waits for a 202 upload to finish processing before posting', async () => {
+      const { postId, filename } = await mediaPost('scheduler-mastodon-202@example.com');
+      let checks = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => {
+          const u = String(url);
+          if (u === 'https://example.social/api/v2/media') return jsonResponse({ id: 'media-9', url: null }, 202);
+          if (u === 'https://example.social/api/v1/media/media-9') return jsonResponse({ id: 'media-9' }, ++checks < 3 ? 206 : 200);
+          if (u === 'https://example.social/api/v1/statuses') {
+            expect(checks).toBe(3);
+            return jsonResponse({ id: 'status-after-wait' });
+          }
+          throw new Error(`unexpected fetch: ${u}`);
+        })
+      );
+
+      await processDuePosts();
+
+      const { rows } = await pool.query('SELECT status, platform_post_id FROM posts WHERE id = $1', [postId]);
+      expect(rows[0]).toMatchObject({ status: 'posted', platform_post_id: 'status-after-wait' });
+      await fs.unlink(path.join(uploadDir, filename)).catch(() => {});
+    });
+
+    it('retries a status refused as "not finished processing"', async () => {
+      const { postId, filename } = await mediaPost('scheduler-mastodon-422@example.com');
+      let tries = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url) => {
+          const u = String(url);
+          if (u === 'https://example.social/api/v2/media') return jsonResponse({ id: 'media-8' });
+          if (u === 'https://example.social/api/v1/statuses') {
+            return ++tries < 3
+              ? jsonResponse({ error: 'Cannot attach files that have not finished processing. Try again in a moment!' }, 422)
+              : jsonResponse({ id: 'status-retried' });
+          }
+          throw new Error(`unexpected fetch: ${u}`);
+        })
+      );
+
+      await processDuePosts();
+
+      const { rows } = await pool.query('SELECT status, platform_post_id FROM posts WHERE id = $1', [postId]);
+      expect(rows[0]).toMatchObject({ status: 'posted', platform_post_id: 'status-retried' });
+      expect(tries).toBe(3);
+      await fs.unlink(path.join(uploadDir, filename)).catch(() => {});
+    });
+  });
+
   it('marks a post failed when Mastodon rejects it', async () => {
     const userId = await createUser('scheduler2@example.com');
     const accountId = await createMastodonAccount(userId);

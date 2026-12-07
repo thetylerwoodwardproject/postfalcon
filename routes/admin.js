@@ -24,6 +24,7 @@ import { createToken } from '../lib/tokens.js';
 import { sendMail, sendTestMail } from '../lib/mailer.js';
 import { deleteUserAccount } from '../lib/accounts.js';
 import { refreshAvatars } from '../lib/avatars.js';
+import { buildDiagnostics } from '../lib/diagnostics.js';
 import { listLocalBackups, runBackup, backupDir, deleteBackup } from '../lib/backup.js';
 import { s3Enabled, saveMedia, deleteMedia } from '../lib/storage.js';
 import { listServerErrors } from '../lib/errorLog.js';
@@ -719,6 +720,21 @@ router.post(
   asyncHandler(async (req, res) => {
     const result = await checkAlerts();
     res.json({ ...result, alerts: await activeAlerts() });
+  })
+);
+
+// Activity -> Download diagnostics: a JSON file to hand to whoever is helping troubleshoot (see
+// lib/diagnostics.js for what it carries and leaves out).
+const diagnosticsQuerySchema = z.object({ days: z.coerce.number().int().min(1).max(30).default(7) });
+router.get(
+  '/diagnostics',
+  validate(diagnosticsQuerySchema, 'query'),
+  asyncHandler(async (req, res) => {
+    const report = await buildDiagnostics({ days: res.locals.query.days });
+    await logAdminAction(req, req.user.id, 'admin_diagnostics_downloaded', { days: res.locals.query.days });
+    res.setHeader('Content-Disposition', `attachment; filename="postcaster-diagnostics-${new Date().toISOString().slice(0, 10)}.json"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('application/json').send(JSON.stringify(report, null, 2));
   })
 );
 

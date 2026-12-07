@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChevronLeftIcon, ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, RefreshCwIcon } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { AppShell } from '@/components/app-shell';
 import { Code, DataTable, EmptyRow, Field, FilterBar, td, tdNowrap } from '@/components/admin';
@@ -212,9 +212,44 @@ const DATES: FilterSpec[] = [
   { name: 'to', label: 'To', type: 'datetime-local' },
 ];
 
+// A JSON file for whoever is helping troubleshoot (lib/diagnostics.js): setup problems, failed
+// posts with the platform's own message, server errors. No post text, emails or tokens.
+function Diagnostics() {
+  const [days, setDays] = useState('7');
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Troubleshooting</CardTitle>
+        <CardDescription>
+          Download a report to share when something is failing: setup problems, failed posts with the platform's error message, reconnects needed and
+          server errors. It leaves out post text, email addresses and tokens.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <FilterBar onSubmit={() => {}}>
+          <Field>
+            <Label htmlFor="diag-days">Covers</Label>
+            <NativeSelect id="diag-days" value={days} onChange={(e) => setDays(e.target.value)}>
+              <option value="1">Last day</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+            </NativeSelect>
+          </Field>
+          <Button asChild>
+            <a href={`/api/admin/diagnostics?days=${days}`} download>
+              <DownloadIcon /> Download diagnostics
+            </a>
+          </Button>
+        </FilterBar>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AdminActivityPage() {
   return (
     <AppShell title="Admin — Activity" wide>
+      <Diagnostics />
       <ServerErrors />
       <LogSection
         title="Auth events"
