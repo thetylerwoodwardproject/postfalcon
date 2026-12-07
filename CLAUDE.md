@@ -283,7 +283,7 @@ Accounts, Analytics, Settings and the five admin pages (`web/src/pages/admin-*.t
 its `Draggable`, the composer as a Dialog (full screen on phones) that asks before dropping unsaved work, and a live
 publishing watcher. The calendar has Day, Week and Month views (the choice is remembered). A scheduled post can be dragged to a new
 day/time (never into the past, 15 minute snap, no all-day row), or clicked to open a small Reschedule card
-(`components/reschedule-dialog.tsx`: day, time, Edit post, Duplicate) before the full composer. The composer's preview draws each platform's post the way it would look: `web/src/lib/post-text.ts`
+(`components/reschedule-dialog.tsx`: day, time, Edit post, Duplicate) before the full composer. Clicking a failed post opens `components/failed-post-dialog.tsx` (why it failed, a real Retry, Edit, Duplicate, Delete), and the failed banner has Retry / Retry all. The composer's preview draws each platform's post the way it would look: `web/src/lib/post-text.ts`
 holds per-platform text rules (which URLs/#tags/@mentions link, Mastodon/X showing URLs shortened and counting each
 as 23, Bluesky counting graphemes, whether the first link unfurls into a card), shared by the preview
 (`components/composer/rich-text.tsx`) and the character counter; keep it in step with what the adapters actually
