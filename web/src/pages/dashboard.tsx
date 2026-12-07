@@ -17,6 +17,7 @@ import { expandOccurrences } from '@/lib/recurrence';
 import { moveProblem } from '@/lib/schedule';
 import { RescheduleDialog } from '@/components/reschedule-dialog';
 import { ONBOARDING_KEY, platformName, postsQuery, readablePostError, refreshDashboard, type Post, type PostStatus } from '@/lib/posts';
+import { usePostingSlots } from '@/lib/slots';
 import { AppShell, AppLink } from '@/components/app-shell';
 import { useConfirm } from '@/components/confirm';
 import { PlatformBadge } from '@/components/account-avatar';
@@ -391,7 +392,7 @@ function usePublishingWatcher(nameFor: (post: Post) => string) {
   return { watch, soon };
 }
 
-type ComposerState = { editing: Post | null; prefillDate: Date | null; key: number };
+type ComposerState = { editing: Post | null; prefillDate: Date | null; key: number; accountId?: number | null };
 
 export default function DashboardPage() {
   const qc = useQueryClient();
@@ -460,6 +461,10 @@ export default function DashboardPage() {
   const expiring = accounts.filter((a) => connectionIssue(a) === 'expiring');
   const names = (list: typeof accounts) => list.map((a) => a.display_name).join(', ');
 
+  // Free posting-schedule slots, drawn as faded "+ Add" blocks on the Day and Week views.
+  const slotsShown = canEdit && view !== 'dayGridMonth';
+  const slotsQuery = usePostingSlots(range?.start ?? null, range?.end ?? null, accountFilter ? Number(accountFilter) : null, slotsShown);
+
   const events: EventInput[] = useMemo(() => {
     const posts = (calendarQuery.data ?? []).filter((p) => p.scheduled_for);
     const real: EventInput[] = posts.map((p) => ({
@@ -485,8 +490,21 @@ export default function DashboardPage() {
           }))
         )
       : [];
-    return [...real, ...ghosts];
-  }, [calendarQuery.data, canEdit, range]);
+    const names = new Map(accounts.map((a) => [a.id, a.display_name]));
+    const open: EventInput[] = slotsShown
+      ? (slotsQuery.data?.slots ?? [])
+          .filter((sl) => !sl.taken && Date.parse(sl.at) > Date.now() && names.has(sl.social_account_id))
+          .map((sl) => ({
+            id: `slot-${sl.social_account_id}-${sl.at}`,
+            title: `+ ${names.get(sl.social_account_id)}`,
+            start: sl.at,
+            classNames: ['cal-slot'],
+            editable: false,
+            extendedProps: { slot: true, accountId: sl.social_account_id },
+          }))
+      : [];
+    return [...real, ...ghosts, ...open];
+  }, [calendarQuery.data, canEdit, range, slotsShown, slotsQuery.data, accounts]);
 
   const drafts = draftsQuery.data ?? [];
   const draftPlatforms = [...new Set(drafts.map((p) => p.platform))].sort();
@@ -511,14 +529,14 @@ export default function DashboardPage() {
       : null;
   }, [canEdit]);
 
-  const openNew = (prefillDate: Date | null = null) => {
+  const openNew = (prefillDate: Date | null = null, accountId: number | null = null) => {
     if (!accountsLoading && accounts.length === 0) {
       toast.warning('Connect a social account before scheduling a post.', {
         action: { label: 'Accounts', onClick: () => (window.location.href = '/accounts') },
       });
       return;
     }
-    setComposer({ editing: null, prefillDate, key: Date.now() });
+    setComposer({ editing: null, prefillDate, key: Date.now(), accountId });
   };
   const openEdit = (post: Post) => setComposer({ editing: post, prefillDate: null, key: Date.now() });
 
@@ -634,6 +652,7 @@ export default function DashboardPage() {
   const duplicateQuietly = (post: Post) => void duplicate(post).catch(() => {});
 
   const onEventClick = async (info: EventClickArg) => {
+    if (info.event.extendedProps.slot) return void openNew(info.event.start, info.event.extendedProps.accountId as number);
     const post = info.event.extendedProps.post as Post;
     const ghost = Boolean(info.event.extendedProps.ghost);
     if (!canEdit) {
@@ -681,6 +700,14 @@ export default function DashboardPage() {
   };
 
   const eventContent = (arg: EventContentArg) => {
+    if (arg.event.extendedProps.slot) {
+      return (
+        <div className="flex min-w-0 items-center gap-1 overflow-hidden" title="Open slot in the posting schedule. Click to write a post for it.">
+          {arg.timeText && <span className="hidden shrink-0 font-normal opacity-80 sm:inline">{arg.timeText}</span>}
+          <span className="min-w-0 truncate">{arg.event.title}</span>
+        </div>
+      );
+    }
     const post = arg.event.extendedProps.post as Post;
     return (
       <div className="flex min-w-0 items-center gap-1 overflow-hidden" title={post.content}>
@@ -971,7 +998,7 @@ export default function DashboardPage() {
           accounts={accounts}
           editing={composer.editing}
           prefillDate={composer.prefillDate}
-          defaultAccountId={accountFilter ? Number(accountFilter) : null}
+          defaultAccountId={composer.accountId ?? (accountFilter ? Number(accountFilter) : null)}
           onClose={() => {
             setComposer(null);
             soon();

@@ -416,6 +416,10 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   `GET /api/v1/posting-slots?from&to`. `POST /api/v1/posts` with `queue: true` gives each channel its next free slot (taken =
   a `scheduled`/`posting` post of that channel at that instant), inside a transaction under a per-channel advisory lock; a
   channel with no schedule is a 400 `no_posting_schedule`. MCP `create_post` takes `queue` too.
+  In the React app: Accounts has a per-channel `PostingSchedule` editor (managers; day toggles + time, `components/posting-schedule.tsx`,
+  helpers in `lib/posting-schedule.ts`), Admin -> Settings sets the timezone, the composer has an "Add to queue" mode (new posts only;
+  shows each channel's next free slot via `lib/slots.ts`, `usePostingSlots` keyed under `['posts', ...]` so `refreshDashboard` reloads it),
+  and the Day/Week calendar draws free slots as dashed "+ Add" blocks (`cal-slot`; Month doesn't) that open the composer on that channel and time.
 - Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft on the same channel
   (text, platform options, its own media copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat, one channel only).
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from

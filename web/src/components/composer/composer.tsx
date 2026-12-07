@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { usePostingSlots, nextFreeByAccount } from '@/lib/slots';
 import { toast } from 'sonner';
 import { XIcon } from 'lucide-react';
 import { api, apiUpload, errorMessage } from '@/lib/api';
@@ -49,7 +50,7 @@ import {
 // is a draft, post now (the scheduler's next run, within a minute) or a scheduled time with an
 // optional repeat. Unsaved work is never thrown away without asking.
 
-type Mode = 'draft' | 'now' | 'schedule';
+type Mode = 'draft' | 'now' | 'schedule' | 'queue';
 
 export type ComposerResult = { posts: Post[]; postNow: boolean; tiktokScheduled: boolean };
 
@@ -147,6 +148,15 @@ export function Composer({
   const mediaItems: PreviewMedia[] = useMemo(() => items.map((m) => ({ url: itemUrl(m), video: isVideo(m) })), [items]);
   const hasVideo = mediaItems.some((m) => m.video);
   const publishing = mode !== 'draft';
+  // "Add to queue": each channel takes its next free posting-schedule slot (server picks it).
+  const queueing = mode === 'queue' && !editing;
+  const slotWindow = useMemo(() => {
+    const from = new Date();
+    from.setSeconds(0, 0);
+    return { from, to: new Date(from.getTime() + 62 * 86_400_000) };
+  }, []);
+  const slotsQuery = usePostingSlots(slotWindow.from, slotWindow.to, null, queueing);
+  const nextSlots = nextFreeByAccount(slotsQuery.data?.slots ?? []);
   const durations = items.filter((m): m is FileItem => m.kind === 'file').map((m) => m.duration);
   const tiktokState = { accountCount: tiktok.accountCount, creator: tiktok.creator, choices: tiktok.choices, durations, hasVideo };
   const problem =
@@ -156,8 +166,9 @@ export function Composer({
   const summary = mode === 'schedule' ? scheduleSummary(date, time) : null;
   const today = toDateValue(new Date());
   const nowTime = toTimeValue(new Date());
-  const whenLabel = scheduledLocal
-    ? new Date(scheduledLocal).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  const queuedAt = queueing && picked[0] ? nextSlots.get(picked[0].id) : undefined;
+  const whenLabel = queuedAt || scheduledLocal
+    ? new Date(queuedAt ?? scheduledLocal).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
     : 'Draft';
 
   // The counter follows the channel with the least room, counted the way that platform counts
@@ -368,6 +379,12 @@ export function Composer({
         return void toast.error('The repeat end date must be after the first post.');
       }
     }
+    if (mode === 'queue' && !editing) {
+      const missing = picked.filter((a) => !nextSlots.has(a.id));
+      if (slotsQuery.isSuccess && missing.length) {
+        return void toast.error(`${missing.map((a) => a.display_name).join(', ')} ${missing.length === 1 ? 'has' : 'have'} no free slot. Set a posting schedule on Accounts.`);
+      }
+    }
     if (problem) return void toast.error(problem);
     const tiktokOptions = tiktokPayload(tiktokState);
     const youtubeOptions = youtubePayload(youtube, youtubeShown);
@@ -398,6 +415,7 @@ export function Composer({
         else body.set('social_account_id', String(selected[0]));
         body.set('content', content);
         if (postNow) body.set('publish_now', 'true');
+        else if (queueing) body.set('queue', 'true');
         else if (scheduledLocal) body.set('scheduled_for', new Date(scheduledLocal).toISOString());
         if (repeatInterval) {
           body.set('repeat_interval', repeatInterval);
@@ -539,7 +557,28 @@ export function Composer({
                   <ToggleGroupItem value="draft" className="min-w-0 px-2">Save as draft</ToggleGroupItem>
                   <ToggleGroupItem value="now" className="min-w-0 px-2">Post now</ToggleGroupItem>
                   <ToggleGroupItem value="schedule" className="min-w-0 px-2">Schedule</ToggleGroupItem>
+                  {!editing && <ToggleGroupItem value="queue" className="min-w-0 px-2">Add to queue</ToggleGroupItem>}
                 </ToggleGroup>
+
+                {queueing && (
+                  <div className="grid gap-1.5 text-sm" aria-live="polite">
+                    {picked.length === 0 && <p className="text-muted-foreground">Pick a channel to see its next slot.</p>}
+                    {picked.map((a) => {
+                      const at = nextSlots.get(a.id);
+                      return (
+                        <p key={a.id} className={at || slotsQuery.isPending ? 'text-muted-foreground' : 'font-medium text-destructive'}>
+                          <span className="text-foreground">{a.display_name}</span>:{' '}
+                          {slotsQuery.isPending
+                            ? 'finding the next slot…'
+                            : at
+                              ? new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+                              : 'no free slot. Set a posting schedule on Accounts.'}
+                        </p>
+                      );
+                    })}
+                    <p className="text-xs text-muted-foreground">Each post takes its channel's next free slot from its posting schedule.</p>
+                  </div>
+                )}
 
                 {mode === 'schedule' && (
                   <div className="grid gap-3">
@@ -623,7 +662,7 @@ export function Composer({
                 Cancel
               </Button>
               <Button type="submit" disabled={!!busy} aria-disabled={!!problem} className={cn(problem && 'opacity-60')}>
-                {busy ?? (mode === 'now' ? 'Post now' : mode === 'schedule' ? 'Schedule' : 'Save draft')}
+                {busy ?? (mode === 'now' ? 'Post now' : mode === 'schedule' ? 'Schedule' : mode === 'queue' ? 'Add to queue' : 'Save draft')}
               </Button>
             </div>
           </footer>
