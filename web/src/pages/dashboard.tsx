@@ -95,7 +95,7 @@ const ADMIN_STEPS: Record<string, [string, string, string, string]> = {
   ],
   platforms: [
     'Add more platforms',
-    'Mastodon, Bluesky and Telegram work already. The others need a free developer app; Admin → Platforms walks you through each.',
+    'Mastodon, Bluesky, Telegram, Pixelfed and Lemmy work already. The others need a free developer app; Admin → Platforms walks you through each.',
     '/admin/platforms',
     'Set up platforms',
   ],

@@ -35,6 +35,8 @@ import metaCallbacksRouter from './routes/metaCallbacks.js';
 import pinterestRouter from './routes/pinterest.js';
 import linkedinRouter from './routes/linkedin.js';
 import xRouter from './routes/x.js';
+import pixelfedRouter from './routes/pixelfed.js';
+import lemmyRouter from './routes/lemmy.js';
 import onboardingRouter from './routes/onboarding.js';
 import { isPlatformEnabled } from './lib/platforms.js';
 import { ensurePlatformSettingsLoaded } from './lib/platformSettings.js';
@@ -291,6 +293,8 @@ app.use('/api/threads', requireAuth, platformGate('threads'), connectNeedsManage
 app.use('/api/pinterest', requireAuth, platformGate('pinterest'), connectNeedsManager, pinterestRouter);
 app.use('/api/linkedin', requireAuth, platformGate('linkedin'), connectNeedsManager, linkedinRouter);
 app.use('/api/x', requireAuth, platformGate('x'), connectNeedsManager, xRouter);
+app.use('/api/pixelfed', requireAuth, platformGate('pixelfed'), connectNeedsManager, pixelfedRouter);
+app.use('/api/lemmy', requireAuth, platformGate('lemmy'), connectNeedsManager, lemmyRouter);
 app.use('/api/onboarding', requireAuth, onboardingRouter);
 app.use('/api/app', requireAuth, appRouter);
 app.use('/api/oauth', oauthSessionRouter);

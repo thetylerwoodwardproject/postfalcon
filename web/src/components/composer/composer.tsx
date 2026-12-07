@@ -44,6 +44,14 @@ import {
   youtubePublishProblem,
   type YouTubeChoices,
 } from '@/components/composer/youtube';
+import {
+  LemmyPanel,
+  NO_LEMMY_CHOICES,
+  lemmyChoicesFromSaved,
+  lemmyPayload,
+  lemmyPublishProblem,
+  type LemmyChoices,
+} from '@/components/composer/lemmy';
 
 // The post composer (views/dashboard.ejs's dialog + public/dashboard.js). A new post can go to
 // several channels at once (cross-posting); editing is locked to the post's one channel. "When"
@@ -114,6 +122,8 @@ export function Composer({
   const [repeatUntil, setRepeatUntil] = useState(editing?.repeat_until ? toDateValue(new Date(editing.repeat_until)) : '');
   const [youtube, setYoutube] = useState<YouTubeChoices>(NO_YOUTUBE_CHOICES);
   const youtubeSaved = useRef(editing?.platform_options?.youtube ?? null);
+  const [lemmy, setLemmy] = useState<LemmyChoices>(NO_LEMMY_CHOICES);
+  const lemmySaved = useRef(editing?.platform_options?.lemmy ?? null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const touch = () => setDirty(true);
@@ -130,6 +140,14 @@ export function Composer({
       youtubeSaved.current = null;
     }
   }, [youtubeShown]);
+
+  const lemmyShown = picked.some((a) => a.platform === 'lemmy');
+  useEffect(() => {
+    if (lemmyShown && lemmySaved.current) {
+      setLemmy(lemmyChoicesFromSaved(lemmySaved.current));
+      lemmySaved.current = null;
+    }
+  }, [lemmyShown]);
 
   // Object URLs for picked files live until the composer closes, since a removal can be undone.
   const objectUrls = useRef<string[]>([]);
@@ -160,7 +178,9 @@ export function Composer({
   const durations = items.filter((m): m is FileItem => m.kind === 'file').map((m) => m.duration);
   const tiktokState = { accountCount: tiktok.accountCount, creator: tiktok.creator, choices: tiktok.choices, durations, hasVideo };
   const problem =
-    tiktokPublishProblem(tiktokState, publishing) || youtubePublishProblem(youtube, { shown: youtubeShown, publishing, hasVideo });
+    tiktokPublishProblem(tiktokState, publishing) ||
+    youtubePublishProblem(youtube, { shown: youtubeShown, publishing, hasVideo }) ||
+    lemmyPublishProblem(lemmy, { shown: lemmyShown, publishing, content });
 
   const scheduledLocal = mode === 'schedule' && date && time ? `${date}T${time}` : '';
   const summary = mode === 'schedule' ? scheduleSummary(date, time) : null;
@@ -388,6 +408,7 @@ export function Composer({
     if (problem) return void toast.error(problem);
     const tiktokOptions = tiktokPayload(tiktokState);
     const youtubeOptions = youtubePayload(youtube, youtubeShown);
+    const lemmyOptions = lemmyPayload(lemmy, lemmyShown);
     const tiktokScheduled = Boolean(tiktokOptions) && publishing;
 
     setBusy('Saving…');
@@ -406,6 +427,7 @@ export function Composer({
             repeat_until: repeatUntilLocal ? new Date(repeatUntilLocal).toISOString() : null,
             ...(tiktokOptions ? { tiktok_options: tiktokOptions } : {}),
             ...(youtubeOptions ? { youtube_options: youtubeOptions } : {}),
+            ...(lemmyOptions ? { lemmy_options: lemmyOptions } : {}),
           },
         });
         posts = [updated];
@@ -423,6 +445,7 @@ export function Composer({
         }
         if (tiktokOptions) body.set('tiktok_options', JSON.stringify(tiktokOptions));
         if (youtubeOptions) body.set('youtube_options', JSON.stringify(youtubeOptions));
+        if (lemmyOptions) body.set('lemmy_options', JSON.stringify(lemmyOptions));
         let created: Post | { posts: Post[] };
         let fresh: NewItem[] = [];
         if (items.length) ({ result: created, fresh } = await uploadNew<Post | { posts: Post[] }>('/api/v1/posts', body));
@@ -545,6 +568,7 @@ export function Composer({
                 <TikTokPanel tiktok={tiktok} displayName={picked.find((a) => a.platform === 'tiktok')?.display_name ?? ''} durations={durations} />
               )}
               {youtubeShown && <YouTubePanel choices={youtube} onChange={setYoutube} />}
+              {lemmyShown && <LemmyPanel choices={lemmy} onChange={setLemmy} />}
             </div>
 
             <aside className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6 border-t bg-muted/30 p-4 md:overflow-x-hidden md:overflow-y-auto md:border-t-0 md:border-l md:p-6">

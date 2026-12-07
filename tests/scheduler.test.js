@@ -1773,6 +1773,118 @@ async function createPostedPost(userId, accountId, { platformPostId, postedAt = 
   return res.rows[0].id;
 }
 
+describe('pixelfed and lemmy publishing', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function createAccount(userId, platform, metadata, token = 'token123') {
+    const res = await pool.query(
+      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token, metadata)
+       VALUES ($1, $2, 'test', $3, $4, $5) RETURNING id`,
+      [userId, platform, `${platform}-ext-1`, token, JSON.stringify(metadata)]
+    );
+    return res.rows[0].id;
+  }
+
+  it('posts a due Pixelfed post with its image and alt text', async () => {
+    const userId = await createUser('scheduler-pixelfed@example.com');
+    const accountId = await createAccount(userId, 'pixelfed', { instance: 'pixelfed.example' });
+    const filename = `test-${crypto.randomUUID()}.jpg`;
+    await fs.writeFile(path.join(uploadDir, filename), 'fake-image-bytes');
+    const postId = await createScheduledPost(userId, accountId, 'a photo');
+    await createPostMedia(postId, { url: `${process.env.BASE_URL}/uploads/${filename}`, altText: 'alt words' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options) => {
+        const u = String(url);
+        if (u === 'https://pixelfed.example/api/v2/media') {
+          expect(options.body.get('description')).toBe('alt words');
+          return jsonResponse({ id: 'media-9' });
+        }
+        if (u === 'https://pixelfed.example/api/v1/statuses') {
+          expect(JSON.parse(options.body).media_ids).toEqual(['media-9']);
+          return jsonResponse({ id: 'px-1' });
+        }
+        throw new Error(`unexpected fetch: ${u}`);
+      })
+    );
+    await processDuePosts();
+
+    const { rows } = await pool.query('SELECT status, platform_post_id FROM posts WHERE id = $1', [postId]);
+    expect(rows[0]).toMatchObject({ status: 'posted', platform_post_id: 'px-1' });
+    await fs.unlink(path.join(uploadDir, filename)).catch(() => {});
+  });
+
+  it('fails a Pixelfed post that has no image', async () => {
+    const userId = await createUser('scheduler-pixelfed-text@example.com');
+    const accountId = await createAccount(userId, 'pixelfed', { instance: 'pixelfed.example' });
+    const postId = await createScheduledPost(userId, accountId, 'words only');
+
+    await processDuePosts();
+
+    const { rows } = await pool.query('SELECT status, error_message FROM posts WHERE id = $1', [postId]);
+    expect(rows[0].status).toBe('failed');
+    expect(rows[0].error_message).toMatch(/at least one image/);
+  });
+
+  it('posts a due Lemmy post with its title and community', async () => {
+    const userId = await createUser('scheduler-lemmy@example.com');
+    const accountId = await createAccount(
+      userId,
+      'lemmy',
+      { instance: 'lemmy.example', username: 'bot', community: 'technology', community_id: 77 },
+      'hunter2'
+    );
+    const postId = await createScheduledPost(userId, accountId, 'The body text');
+    await pool.query(`UPDATE posts SET platform_options = '{"lemmy":{"title":"My title"}}' WHERE id = $1`, [postId]);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, options) => {
+        const u = String(url);
+        if (u === 'https://lemmy.example/api/v3/user/login') {
+          expect(JSON.parse(options.body)).toMatchObject({ username_or_email: 'bot', password: 'hunter2' });
+          return jsonResponse({ jwt: 'jwt-1' });
+        }
+        if (u === 'https://lemmy.example/api/v3/post') {
+          expect(options.headers.Authorization).toBe('Bearer jwt-1');
+          expect(JSON.parse(options.body)).toMatchObject({ name: 'My title', community_id: 77, body: 'The body text' });
+          return jsonResponse({ post_view: { post: { id: 555 } } });
+        }
+        throw new Error(`unexpected fetch: ${u}`);
+      })
+    );
+    await processDuePosts();
+
+    const { rows } = await pool.query('SELECT status, platform_post_id FROM posts WHERE id = $1', [postId]);
+    expect(rows[0]).toMatchObject({ status: 'posted', platform_post_id: '555' });
+  });
+
+  it('flags a Lemmy account for reconnect when the login is refused', async () => {
+    const userId = await createUser('scheduler-lemmy-401@example.com');
+    const accountId = await createAccount(
+      userId,
+      'lemmy',
+      { instance: 'lemmy.example', username: 'bot', community: 'technology', community_id: 77 },
+      'wrong'
+    );
+    const postId = await createScheduledPost(userId, accountId, 'Title line\nbody');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ error: 'incorrect_login' }, 400))
+    );
+    await processDuePosts();
+
+    const post = await pool.query('SELECT status FROM posts WHERE id = $1', [postId]);
+    expect(post.rows[0].status).toBe('failed');
+    const account = await pool.query('SELECT needs_reconnect_at FROM social_accounts WHERE id = $1', [accountId]);
+    expect(account.rows[0].needs_reconnect_at).not.toBeNull();
+  });
+});
+
 describe('post metrics refresh', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

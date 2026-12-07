@@ -1,7 +1,7 @@
 # Postcaster
 
 Open-source social media scheduler. Write a post once, schedule it on a calendar, and
-Postcaster publishes it on time to **Mastodon, Bluesky, Facebook, Instagram, Threads,
+Postcaster publishes it on time to **Mastodon, Bluesky, Pixelfed, Lemmy, Facebook, Instagram, Threads,
 Telegram, YouTube, TikTok, Pinterest and LinkedIn** (X is built in too, for anyone on a paid
 X API plan).
 
@@ -128,7 +128,7 @@ becomes the admin**, so do this straight away, before anyone else can reach the 
 `localhost` or the machine's IP address (with the installer, enter it as the domain; by hand, use
 it for both, e.g. `DOMAIN=192.168.1.20` and `BASE_URL=https://192.168.1.20`). Your browser will warn about the certificate; that's expected,
 choose to continue. Most social platforms only accept a real public `https://` domain for their
-login callbacks, so on a test setup like this only Mastodon, Bluesky and Telegram can be
+login callbacks, so on a test setup like this only Mastodon, Bluesky, Telegram, Pixelfed and Lemmy can be
 connected.
 
 To update an install from source:
@@ -255,6 +255,8 @@ Restart the app after editing `.env`: `docker compose up -d`, or `pm2 reload pos
 | Mastodon        | No                     | Works with any server                                                         |
 | Bluesky         | No                     | Users connect with an app password                                            |
 | Telegram        | No                     | Users connect their own bot to a channel                                      |
+| Pixelfed        | No                     | Works with any server that has OAuth on; every post needs an image            |
+| Lemmy           | No                     | Lemmy has no app passwords, so users connect a dedicated account's login (no 2FA) and one community per connection |
 | Facebook, Instagram | Yes (one Meta app) | Other people can connect only after Meta's App Review and business verification |
 | Threads         | Yes (separate Meta app) | Same App Review process                                                      |
 | YouTube         | Yes (Google Cloud)     | Unverified apps only allow listed test users; uploads are private until Google's YouTube API audit |

@@ -40,6 +40,10 @@ const RULES: Record<string, Rules> = {
   instagram: { links: false, tags: true, mentions: true, shortenUrls: false, card: false, color: ['#00376b', '#e0f1ff'] },
   tiktok: { links: false, tags: true, mentions: true, shortenUrls: false, card: false, color: ['#2b5db9', '#8ab4ff'] },
   youtube: { links: true, tags: true, mentions: false, shortenUrls: false, card: false, color: ['#065fd4', '#3ea6ff'] },
+  // Pixelfed is a Mastodon-style caption on a photo: links, #tags and @mentions, no card.
+  pixelfed: { links: true, tags: true, mentions: true, shortenUrls: false, card: false, color: ['#0c7a52', '#4fd1a0'] },
+  // Lemmy's body is markdown; only bare links are worth highlighting in the preview.
+  lemmy: { links: true, tags: false, mentions: false, shortenUrls: false, card: false, color: ['#087f5b', '#4fd1a0'] },
 };
 const PLAIN: Rules = { links: false, tags: false, mentions: false, shortenUrls: false, card: false, color: ['inherit', 'inherit'] };
 

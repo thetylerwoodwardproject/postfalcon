@@ -187,8 +187,8 @@ export function PostPreview({
   let body: ReactNode;
   if (account.platform === 'youtube') body = <YouTube account={account} content={text} media={media} title={youtubeTitle.trim()} visibility={youtubeVisibility} />;
   else if (account.platform === 'tiktok') body = <TikTok account={account} content={text} media={media} limit={limit} />;
-  else if (account.platform === 'instagram' || account.platform === 'pinterest') {
-    body = <MediaFirst key={account.id} account={account} content={text} media={media} limit={limit} needs={account.platform === 'pinterest' ? 'image' : 'media'} />;
+  else if (account.platform === 'instagram' || account.platform === 'pinterest' || account.platform === 'pixelfed') {
+    body = <MediaFirst key={account.id} account={account} content={text} media={media} limit={limit} needs={account.platform === 'instagram' ? 'media' : 'image'} />;
   } else body = <Feed account={account} content={text} media={media} limit={limit} when={when} />;
 
   return (

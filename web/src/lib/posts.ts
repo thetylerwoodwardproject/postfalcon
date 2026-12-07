@@ -14,6 +14,7 @@ export type TikTokOptions = {
 };
 
 export type YouTubeOptions = { title?: string; privacy_status?: string; made_for_kids?: boolean };
+export type LemmyOptions = { title?: string; url?: string; nsfw?: boolean };
 
 export type PostStatus = 'draft' | 'scheduled' | 'posting' | 'posted' | 'failed' | 'canceled';
 
@@ -34,7 +35,7 @@ export type Post = {
   repeat_until: string | null;
   repeat_parent_id?: number | null;
   crosspost_group_id?: string | null;
-  platform_options?: { tiktok?: TikTokOptions; youtube?: YouTubeOptions } | null;
+  platform_options?: { tiktok?: TikTokOptions; youtube?: YouTubeOptions; lemmy?: LemmyOptions } | null;
 };
 
 export const PLATFORM_CHAR_LIMITS: Record<string, number> = {
@@ -48,6 +49,9 @@ export const PLATFORM_CHAR_LIMITS: Record<string, number> = {
   linkedin: 3000,
   tiktok: 2200,
   pinterest: 500,
+  pixelfed: 500,
+  // Lemmy's body limit is far above the title's 200; the title is checked in its own panel.
+  lemmy: 10000,
 };
 
 export function platformName(platform: string | null | undefined) {

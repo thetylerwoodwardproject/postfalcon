@@ -13,6 +13,8 @@ export const PLATFORM_META: Record<string, { label: string; color: string; name:
   twitter: { label: 'X', color: '#111111', name: 'X' },
   x: { label: 'X', color: '#111111', name: 'X' },
   linkedin: { label: 'in', color: '#0A66C2', name: 'LinkedIn' },
+  pixelfed: { label: 'PX', color: '#212121', name: 'Pixelfed' },
+  lemmy: { label: 'LM', color: '#00BC8C', name: 'Lemmy' },
 };
 
 export type ScheduleSlot = { day: number; time: string };
