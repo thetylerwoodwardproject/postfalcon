@@ -409,6 +409,13 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   copied media, 1-year hard cap). Only that next row exists, so the calendar draws the dates after it as
   read-only ghosts computed in the browser (`web/src/lib/recurrence.ts`, mirrors `addInterval` — keep them in step);
   clicking one opens the real post.
+- Posting schedule (migration 035): `social_accounts.posting_schedule` is a channel's weekly slots, `[{day 0-6, time "HH:MM"}]`
+  (Sunday = 0), set by managers with `PATCH /api/v1/social-accounts/:id/schedule`. The times are read in the team timezone,
+  the `timezone` instance setting (Admin -> Settings, default UTC, carried in the bootstrap). `lib/postingSchedule.js` is the
+  only place that turns a slot into an instant (Intl, daylight saving safe) — the web app never repeats that math, it asks
+  `GET /api/v1/posting-slots?from&to`. `POST /api/v1/posts` with `queue: true` gives each channel its next free slot (taken =
+  a `scheduled`/`posting` post of that channel at that instant), inside a transaction under a per-channel advisory lock; a
+  channel with no schedule is a 400 `no_posting_schedule`. MCP `create_post` takes `queue` too.
 - Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft on the same channel
   (text, platform options, its own media copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat, one channel only).
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from

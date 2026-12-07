@@ -485,6 +485,21 @@ describe('admin instance settings', () => {
     return client;
   }
 
+  it('sets the team timezone, refuses a bad one, and carries it to the app', async () => {
+    const admin = await adminClient('admin-timezone@example.com');
+    const before = await admin.get('/api/admin/settings');
+    expect(before.body.timezone).toBe('UTC');
+    expect(before.body.timezoneSaved).toBe(false);
+    expect((await admin.post('/api/admin/settings').send({ timezone: 'Mars/Olympus' })).status).toBe(400);
+    const saved = await admin.post('/api/admin/settings').send({ timezone: 'America/Chicago' });
+    expect(saved.body.timezone).toBe('America/Chicago');
+    expect(saved.body.timezoneSaved).toBe(true);
+    expect((await admin.get('/api/app/bootstrap')).body.timezone).toBe('America/Chicago');
+    const reset = await admin.post('/api/admin/settings').send({ timezone: null });
+    expect(reset.body.timezone).toBe('UTC');
+    expect(reset.body.timezoneSaved).toBe(false);
+  });
+
   it('renames the site everywhere it is shown, and resets to the default', async () => {
     const admin = await adminClient('admin-name@example.com');
     const saved = await admin.post('/api/admin/settings').send({ site_name: 'Acme Social' });

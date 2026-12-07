@@ -7,6 +7,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { deleteMedia } from '../lib/storage.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { PLATFORMS, PLATFORM_IDS, getAdapter } from '../lib/platforms.js';
+import { MAX_SLOTS_PER_CHANNEL, normalizeSchedule } from '../lib/postingSchedule.js';
 
 const router = Router();
 
@@ -23,11 +24,23 @@ const createAccountSchema = z.object({
   refresh_token: z.string().optional(),
 });
 
+// A channel's weekly posting schedule: day 0 (Sunday) to 6, time "HH:MM" in the team timezone.
+const scheduleSchema = z.object({
+  posting_schedule: z
+    .array(
+      z.object({
+        day: z.number().int().min(0).max(6),
+        time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'time must be HH:MM'),
+      })
+    )
+    .max(MAX_SLOTS_PER_CHANNEL),
+});
+
 router.get(
   '/',
   asyncHandler(async (req, res) => {
     const result = await pool.query(
-      `SELECT id, platform, display_name, external_account_id, avatar_url, created_at,
+      `SELECT id, platform, display_name, external_account_id, avatar_url, created_at, posting_schedule,
               needs_reconnect_at, reconnect_reason, token_expires_at,
               -- No refresh token means the access token simply dies at token_expires_at
               -- (LinkedIn, Pinterest, Threads); warn a week ahead.
@@ -62,6 +75,24 @@ router.post(
       socialAccountId: result.rows[0].id,
     }).catch((err) => req.log.error({ err }, 'failed to record product event'));
     res.status(201).json(result.rows[0]);
+  })
+);
+
+// Replace a channel's posting schedule (an empty array clears it).
+router.patch(
+  '/:id/schedule',
+  validate(scheduleSchema),
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ error: 'invalid id' });
+    }
+    const result = await pool.query(
+      'UPDATE social_accounts SET posting_schedule = $1 WHERE id = $2 RETURNING id, posting_schedule',
+      [JSON.stringify(normalizeSchedule(req.body.posting_schedule)), id]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
+    res.json(result.rows[0]);
   })
 );
 

@@ -152,3 +152,50 @@ describe('social account connection status', () => {
     expect(rows[0]).toEqual({ needs_reconnect_at: null, reconnect_reason: null });
   });
 });
+
+describe('posting schedule', () => {
+  async function accountFor(client) {
+    return (await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@sched' })).body;
+  }
+
+  it('saves a schedule sorted and without repeats, and lists it with the account', async () => {
+    const client = await loginNewUser();
+    const account = await accountFor(client);
+    expect(account.id).toBeTruthy();
+    const res = await client.patch(`/api/v1/social-accounts/${account.id}/schedule`).send({
+      posting_schedule: [
+        { day: 5, time: '17:30' },
+        { day: 1, time: '09:00' },
+        { day: 1, time: '09:00' },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.posting_schedule).toEqual([
+      { day: 1, time: '09:00' },
+      { day: 5, time: '17:30' },
+    ]);
+    const list = await client.get('/api/v1/social-accounts');
+    expect(list.body.find((a) => a.id === account.id).posting_schedule).toHaveLength(2);
+  });
+
+  it('clears a schedule with an empty list', async () => {
+    const client = await loginNewUser();
+    const account = await accountFor(client);
+    await client.patch(`/api/v1/social-accounts/${account.id}/schedule`).send({ posting_schedule: [{ day: 2, time: '08:00' }] });
+    const res = await client.patch(`/api/v1/social-accounts/${account.id}/schedule`).send({ posting_schedule: [] });
+    expect(res.body.posting_schedule).toEqual([]);
+  });
+
+  it('rejects a bad day, time or size, and an unknown account', async () => {
+    const client = await loginNewUser();
+    const account = await accountFor(client);
+    const url = `/api/v1/social-accounts/${account.id}/schedule`;
+    expect((await client.patch(url).send({ posting_schedule: [{ day: 7, time: '09:00' }] })).status).toBe(400);
+    expect((await client.patch(url).send({ posting_schedule: [{ day: 1, time: '9am' }] })).status).toBe(400);
+    expect((await client.patch(url).send({ posting_schedule: [{ day: 1, time: '24:00' }] })).status).toBe(400);
+    expect((await client.patch(url).send({})).status).toBe(400);
+    const tooMany = Array.from({ length: 71 }, (_, i) => ({ day: i % 7, time: `${String(Math.floor(i / 7)).padStart(2, '0')}:00` }));
+    expect((await client.patch(url).send({ posting_schedule: tooMany })).status).toBe(400);
+    expect((await client.patch('/api/v1/social-accounts/999999/schedule').send({ posting_schedule: [] })).status).toBe(404);
+  });
+});

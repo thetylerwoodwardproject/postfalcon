@@ -10,6 +10,8 @@ import { storeUploadedFiles, copyMedia, deleteMedia, mediaUrl } from '../lib/sto
 import { downloadAllMedia, discardStagedFiles } from '../lib/remoteMedia.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { cloneMedia } from '../lib/postMedia.js';
+import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.js';
+import { nextFreeSlot, takenSlots } from '../lib/postingSchedule.js';
 
 const router = Router();
 
@@ -126,6 +128,8 @@ const createPostSchema = z
     alt_texts: z.string().optional(),
     media_urls: mediaUrls,
     publish_now: publishNow,
+    // true = take each channel's next free posting-schedule slot (Settings -> Accounts -> posting schedule)
+    queue: publishNow,
     tiktok_options: tiktokOptions,
     youtube_options: youtubeOptions,
   })
@@ -133,7 +137,10 @@ const createPostSchema = z
     message: 'social_account_id or social_account_ids is required',
   })
   .refine(...notBothNowAndLater)
-  .refine((d) => !d.repeat_interval || d.scheduled_for || d.publish_now, {
+  .refine((d) => !(d.queue && (d.scheduled_for || d.publish_now)), {
+    message: "queue can't be combined with scheduled_for or publish_now",
+  })
+  .refine((d) => !d.repeat_interval || d.scheduled_for || d.publish_now || d.queue, {
     message: 'repeat_interval needs a scheduled_for',
   })
   .transform(({ publish_now, ...d }) => (publish_now ? { ...d, scheduled_for: new Date().toISOString() } : d));
@@ -315,6 +322,7 @@ router.post(
       repeat_until,
       alt_texts,
       media_urls,
+      queue,
     } = req.body;
     const uploaded = req.files || [];
     const reject = async (status, body) => {
@@ -324,7 +332,7 @@ router.post(
 
     const requestedIds = [...new Set(social_account_ids ?? [social_account_id])];
     const owned = await pool.query(
-      'SELECT id, platform FROM social_accounts WHERE id = ANY($1)',
+      'SELECT id, platform, display_name, posting_schedule FROM social_accounts WHERE id = ANY($1)',
       [requestedIds]
     );
     const targetIds = owned.rows.map((r) => r.id);
@@ -333,13 +341,62 @@ router.post(
       return reject(400, { error: 'invalid social_account_id' });
     }
 
+    // Queueing: every channel needs a posting schedule with a free slot, checked before any file
+    // is stored. The slot itself is picked again under a lock at insert time.
+    let timezone = 'UTC';
+    if (queue) {
+      timezone = resolveSettings(await readInstanceSettings()).timezone;
+      for (const account of owned.rows) {
+        if (!account.posting_schedule?.length) {
+          return reject(400, {
+            error: 'no_posting_schedule',
+            message: `${account.display_name} has no posting schedule yet. Add days and times to it on the Accounts page, or pick a time.`,
+          });
+        }
+        if (nextFreeSlot(account.posting_schedule, timezone, await takenSlots(pool, account.id)) === null) {
+          return reject(409, { error: 'no_free_slot', message: `${account.display_name} has no free posting slot coming up.` });
+        }
+      }
+    }
+
     if (uploaded.length + (media_urls?.length ?? 0) > MAX_MEDIA_PER_POST) {
       return reject(400, { error: `A post can have up to ${MAX_MEDIA_PER_POST} media files.` });
     }
 
     const altTextList = parseAltTexts(alt_texts);
-    const status = scheduled_for ? 'scheduled' : 'draft';
+    const status = scheduled_for || queue ? 'scheduled' : 'draft';
     const groupId = targetIds.length > 1 ? crypto.randomUUID() : null;
+    const accountById = new Map(owned.rows.map((r) => [r.id, r]));
+
+    const insertPost = (db, accId, platformOptions, when) =>
+      db.query(
+        `INSERT INTO posts
+           (user_id, social_account_id, content, status, scheduled_for, repeat_interval, repeat_until, crosspost_group_id,
+            platform_options)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING *`,
+        [req.user.id, accId, content, status, when, repeat_interval ?? null, repeat_until ?? null, groupId, platformOptions]
+      );
+
+    // Take the channel's next free slot. One transaction under a per-channel lock, so two people
+    // queueing at the same moment can't end up on the same slot.
+    const insertQueued = async (accId, platformOptions) => {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`queue:${accId}`]);
+        const slot = nextFreeSlot(accountById.get(accId).posting_schedule, timezone, await takenSlots(client, accId));
+        if (slot === null) throw Object.assign(new Error('no free posting slot'), { status: 409 });
+        const { rows } = await insertPost(client, accId, platformOptions, new Date(slot).toISOString());
+        await client.query('COMMIT');
+        return rows[0];
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    };
     let files = uploaded;
     try {
       files = [...uploaded, ...(await downloadAllMedia(media_urls ?? []))];
@@ -359,25 +416,9 @@ router.post(
     for (let n = 0; n < targetIds.length; n++) {
       const accId = targetIds[n];
       const platformOptions = platformOptionsFor(platformById.get(accId), req.body);
-      const { rows } = await pool.query(
-        `INSERT INTO posts
-           (user_id, social_account_id, content, status, scheduled_for, repeat_interval, repeat_until, crosspost_group_id,
-            platform_options)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         RETURNING *`,
-        [
-          req.user.id,
-          accId,
-          content,
-          status,
-          scheduled_for ?? null,
-          repeat_interval ?? null,
-          repeat_until ?? null,
-          groupId,
-          platformOptions,
-        ]
-      );
-      const post = rows[0];
+      const post = queue
+        ? await insertQueued(accId, platformOptions)
+        : (await insertPost(pool, accId, platformOptions, scheduled_for ?? null)).rows[0];
       for (const m of baseMedia) {
         // The first post keeps the uploaded files; the rest get their own copies so media
         // cleanup on one post can't delete a file another still references.
@@ -396,6 +437,7 @@ router.post(
       channels: targetIds.length,
       hasMedia: files.length > 0,
       repeating: Boolean(repeat_interval),
+      queued: Boolean(queue),
     }).catch((err) => req.log.error({ err }, 'failed to record product event'));
 
     const full = await attachMedia(created);
