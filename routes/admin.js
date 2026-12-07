@@ -46,7 +46,9 @@ import {
   saveInstanceSetting,
   clearInstanceSetting,
   DEFAULT_SITE_NAME,
+  DEFAULT_TIMEZONE,
 } from '../lib/instanceSettings.js';
+import { isValidTimeZone } from '../lib/postingSchedule.js';
 
 const router = Router();
 
@@ -80,6 +82,8 @@ const settingsSchema = z
     site_name: z.string().trim().min(1).max(40).nullable().optional(),
     public_site: z.enum(['on', 'off', 'default']).optional(),
     alert_emails: z.enum(['on', 'off']).optional(),
+    // IANA name, or null for back to UTC.
+    timezone: z.string().trim().max(64).refine(isValidTimeZone, { message: 'not a timezone' }).nullable().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'nothing to change' });
 
@@ -396,8 +400,11 @@ router.delete(
 // Instance settings (Admin -> Settings, lib/instanceSettings.js).
 async function settingsResponse() {
   const stored = await readInstanceSettings();
-  const { siteName, publicSite, publicSiteSaved, logoUrl } = resolveSettings(stored);
+  const { siteName, publicSite, publicSiteSaved, logoUrl, timezone, timezoneSaved } = resolveSettings(stored);
   return {
+    timezone,
+    timezoneSaved,
+    timezoneDefault: DEFAULT_TIMEZONE,
     siteName,
     logoUrl,
     siteNameDefault: DEFAULT_SITE_NAME,
@@ -424,6 +431,8 @@ router.post(
     else if (siteName !== undefined) await saveInstanceSetting('site_name', siteName, req.user.id);
     if (publicSite === 'default') await clearInstanceSetting('public_site');
     else if (publicSite !== undefined) await saveInstanceSetting('public_site', publicSite, req.user.id);
+    if (req.body.timezone === null) await clearInstanceSetting('timezone');
+    else if (req.body.timezone !== undefined) await saveInstanceSetting('timezone', req.body.timezone, req.user.id);
     if (req.body.alert_emails !== undefined) await saveInstanceSetting('alert_emails', req.body.alert_emails, req.user.id);
     await logProductEvent(req.user.id, 'instance_settings_changed', req.body).catch((err) =>
       req.log.error({ err }, 'failed to record product event')

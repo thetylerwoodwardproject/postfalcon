@@ -894,3 +894,121 @@ describe('media_urls', () => {
     }
   });
 });
+
+describe('queueing a post into the posting schedule', () => {
+  const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, time: '09:00' }));
+
+  async function channelWithSchedule(client, name, schedule = EVERY_DAY) {
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: name });
+    await client.patch(`/api/v1/social-accounts/${account.body.id}/schedule`).send({ posting_schedule: schedule });
+    return account.body;
+  }
+
+  it('schedules each queued post at the next free slot, one after another', async () => {
+    const client = await loginNewUser();
+    const account = await channelWithSchedule(client, '@queue');
+    const first = await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'one', queue: true });
+    const second = await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'two', queue: true });
+    expect(first.status).toBe(201);
+    expect(first.body.status).toBe('scheduled');
+    const a = new Date(first.body.scheduled_for);
+    const b = new Date(second.body.scheduled_for);
+    expect(a.getTime()).toBeGreaterThan(Date.now());
+    expect(a.getUTCHours()).toBe(9);
+    expect(a.getUTCMinutes()).toBe(0);
+    // Every day has a 09:00 slot, so the second post takes the day after the first.
+    expect(b.getTime() - a.getTime()).toBe(24 * 60 * 60 * 1000);
+  });
+
+  it('counts a slot as taken only on the channel whose post holds it', async () => {
+    const client = await loginNewUser();
+    const monday = [{ day: 1, time: '09:00' }];
+    const account = await channelWithSchedule(client, '@taken', monday);
+    const other = await channelWithSchedule(client, '@other', monday);
+    const first = await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'a', queue: true });
+    const week = 7 * 24 * 60 * 60 * 1000;
+
+    // The same moment, booked by hand on the other channel.
+    await client.post('/api/v1/posts').send({ social_account_id: other.id, content: 'b', scheduled_for: first.body.scheduled_for });
+
+    // Each channel's first Monday is now taken (by its own post), so each queues one week later.
+    const next = await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'c', queue: true });
+    expect(new Date(next.body.scheduled_for) - new Date(first.body.scheduled_for)).toBe(week);
+    const nextOther = await client.post('/api/v1/posts').send({ social_account_id: other.id, content: 'd', queue: true });
+    expect(new Date(nextOther.body.scheduled_for) - new Date(first.body.scheduled_for)).toBe(week);
+  });
+
+  it('gives each cross-posted channel its own next slot', async () => {
+    const client = await loginNewUser();
+    const early = await channelWithSchedule(client, '@early', EVERY_DAY);
+    const weekly = await channelWithSchedule(client, '@weekly', [{ day: 3, time: '15:45' }]);
+    const res = await client.post('/api/v1/posts').send({ social_account_ids: [early.id, weekly.id], content: 'both', queue: true });
+    expect(res.status).toBe(201);
+    const byAccount = Object.fromEntries(res.body.posts.map((p) => [p.social_account_id, new Date(p.scheduled_for)]));
+    expect(byAccount[early.id].getUTCHours()).toBe(9);
+    expect(byAccount[weekly.id].getUTCDay()).toBe(3);
+    expect(byAccount[weekly.id].getUTCHours()).toBe(15);
+    expect(byAccount[weekly.id].getUTCMinutes()).toBe(45);
+  });
+
+  it('refuses to queue on a channel with no schedule, and stores nothing', async () => {
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@bare' });
+    const res = await client.post('/api/v1/posts').send({ social_account_id: account.body.id, content: 'nope', queue: true });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('no_posting_schedule');
+    expect(res.body.message).toMatch(/@bare/);
+    expect((await client.get('/api/v1/posts')).body).toHaveLength(0);
+  });
+
+  it("can't be combined with a time or post now", async () => {
+    const client = await loginNewUser();
+    const account = await channelWithSchedule(client, '@both');
+    const when = new Date(Date.now() + 3600e3).toISOString();
+    expect((await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'x', queue: true, scheduled_for: when })).status).toBe(400);
+    expect((await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'x', queue: true, publish_now: true })).status).toBe(400);
+  });
+
+  it('reads the slot times in the team timezone', async () => {
+    const admin = request.agent(app);
+    const email = `tz${Date.now()}${Math.random()}@example.com`;
+    await admin.post('/api/users').send({ email, password: 'password123' });
+    await admin.post('/api/auth/login').send({ email, password: 'password123' });
+    await pool.query('UPDATE users SET is_admin = true WHERE email = $1', [email]);
+    expect((await admin.post('/api/admin/settings').send({ timezone: 'Asia/Tokyo' })).status).toBe(200);
+    try {
+      const account = await channelWithSchedule(admin, '@tokyo');
+      const res = await admin.post('/api/v1/posts').send({ social_account_id: account.id, content: 'tokyo', queue: true });
+      // 09:00 in Tokyo (UTC+9) is 00:00 UTC.
+      expect(new Date(res.body.scheduled_for).getUTCHours()).toBe(0);
+    } finally {
+      await admin.post('/api/admin/settings').send({ timezone: null });
+    }
+  });
+
+  it('lists a channel’s slots in a range and marks the taken ones', async () => {
+    const client = await loginNewUser();
+    const account = await channelWithSchedule(client, '@slots');
+    const queued = await client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'holds one', queue: true });
+    const from = new Date().toISOString();
+    const to = new Date(Date.now() + 5 * 86400e3).toISOString();
+    const res = await client.get('/api/v1/posting-slots').query({ from, to, social_account_id: account.id });
+    expect(res.status).toBe(200);
+    expect(res.body.timezone).toBe('UTC');
+    const taken = res.body.slots.filter((s) => s.taken);
+    expect(taken).toHaveLength(1);
+    expect(taken[0].at).toBe(new Date(queued.body.scheduled_for).toISOString());
+    expect(res.body.slots.length).toBeGreaterThanOrEqual(4);
+    expect(res.body.slots.every((s) => String(s.social_account_id) === String(account.id))).toBe(true);
+  });
+
+  it('validates the slots range', async () => {
+    const client = await loginNewUser();
+    const now = Date.now();
+    const q = (from, to) => client.get('/api/v1/posting-slots').query({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+    expect((await q(now, now - 1000)).status).toBe(400);
+    expect((await q(now, now + 90 * 86400e3)).status).toBe(400);
+    expect((await client.get('/api/v1/posting-slots')).status).toBe(400);
+    expect((await q(now, now + 86400e3)).body.slots).toEqual([]);
+  });
+});

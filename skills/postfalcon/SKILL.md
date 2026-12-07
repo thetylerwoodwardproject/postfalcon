@@ -64,6 +64,7 @@ curl -s -X POST "$BASE/api/v1/posts" -H "$AUTH" -H "Content-Type: application/js
 
 - Omit `scheduled_for` to save a **draft**.
 - `"publish_now": true` (instead of `scheduled_for`) publishes within about a minute.
+- `"queue": true` (instead of `scheduled_for`) takes each channel's next free posting-schedule slot. A channel's `posting_schedule` (weekly `{day, time}` slots, set in the app) comes back from the accounts list; one with none can't be queued. `GET /api/v1/posting-slots?from=&to=` shows the slots and which are taken.
 - `"repeat_interval": "daily" | "weekly" | "monthly"` (plus optional `"repeat_until"`) repeats a
   scheduled post.
 

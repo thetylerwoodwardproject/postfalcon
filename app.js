@@ -18,6 +18,7 @@ import usersRouter from './routes/users.js';
 import authRouter from './routes/auth.js';
 import socialAccountsRouter from './routes/socialAccounts.js';
 import postsRouter from './routes/posts.js';
+import postingSlotsRouter from './routes/postingSlots.js';
 import uploadsRouter from './routes/uploads.js';
 import { storageProviderName } from './lib/storage.js';
 import postAnalyticsRouter from './routes/postAnalytics.js';
@@ -295,6 +296,8 @@ app.use('/api/app', requireAuth, appRouter);
 app.use('/api/oauth', oauthSessionRouter);
 app.use('/api/v1/social-accounts', requireAuth, apiLimiter, writesNeed('manager'), socialAccountsRouter);
 app.use('/api/v1/posts', requireAuth, apiLimiter, writesNeed('editor'), postsRouter);
+// Read only (any role): where a channel's posting-schedule slots fall in a date range.
+app.use('/api/v1/posting-slots', requireAuth, apiLimiter, postingSlotsRouter);
 app.use('/api/v1/analytics', requireAuth, apiLimiter, postAnalyticsRouter);
 app.use('/api/v1/webhooks', requireAuth, apiLimiter, writesNeed('manager'), webhooksRouter);
 // Session only, like the admin console (checked before any Bearer token is looked at): team

@@ -273,7 +273,9 @@ Every logged-in page is a React app, built phase by phase per `docs/react-migrat
 Accounts, Analytics, Settings and the five admin pages (`web/src/pages/admin-*.tsx`, shared bits in
 `components/admin.tsx`). The dashboard uses FullCalendar's React package with our own toolbar, drafts dragged on via
 its `Draggable`, the composer as a Dialog (full screen on phones) that asks before dropping unsaved work, and a live
-publishing watcher. The composer's preview draws each platform's post the way it would look: `web/src/lib/post-text.ts`
+publishing watcher. The calendar has Day, Week and Month views (the choice is remembered). A scheduled post can be dragged to a new
+day/time (never into the past, 15 minute snap, no all-day row), or clicked to open a small Reschedule card
+(`components/reschedule-dialog.tsx`: day, time, Edit post, Duplicate) before the full composer. The composer's preview draws each platform's post the way it would look: `web/src/lib/post-text.ts`
 holds per-platform text rules (which URLs/#tags/@mentions link, Mastodon/X showing URLs shortened and counting each
 as 23, Bluesky counting graphemes, whether the first link unfurls into a card), shared by the preview
 (`components/composer/rich-text.tsx`) and the character counter; keep it in step with what the adapters actually
@@ -407,6 +409,17 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   copied media, 1-year hard cap). Only that next row exists, so the calendar draws the dates after it as
   read-only ghosts computed in the browser (`web/src/lib/recurrence.ts`, mirrors `addInterval` — keep them in step);
   clicking one opens the real post.
+- Posting schedule (migration 035): `social_accounts.posting_schedule` is a channel's weekly slots, `[{day 0-6, time "HH:MM"}]`
+  (Sunday = 0), set by managers with `PATCH /api/v1/social-accounts/:id/schedule`. The times are read in the team timezone,
+  the `timezone` instance setting (Admin -> Settings, default UTC, carried in the bootstrap). `lib/postingSchedule.js` is the
+  only place that turns a slot into an instant (Intl, daylight saving safe) — the web app never repeats that math, it asks
+  `GET /api/v1/posting-slots?from&to`. `POST /api/v1/posts` with `queue: true` gives each channel its next free slot (taken =
+  a `scheduled`/`posting` post of that channel at that instant), inside a transaction under a per-channel advisory lock; a
+  channel with no schedule is a 400 `no_posting_schedule`. MCP `create_post` takes `queue` too.
+  In the React app: Accounts has a per-channel `PostingSchedule` editor (managers; day toggles + time, `components/posting-schedule.tsx`,
+  helpers in `lib/posting-schedule.ts`), Admin -> Settings sets the timezone, the composer has an "Add to queue" mode (new posts only;
+  shows each channel's next free slot via `lib/slots.ts`, `usePostingSlots` keyed under `['posts', ...]` so `refreshDashboard` reloads it),
+  and the Day/Week calendar draws free slots as dashed "+ Add" blocks (`cal-slot`; Month doesn't) that open the composer on that channel and time.
 - Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft on the same channel
   (text, platform options, its own media copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat, one channel only).
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from

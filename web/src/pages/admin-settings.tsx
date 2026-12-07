@@ -23,6 +23,9 @@ type InstanceSettings = {
   publicSiteSaved: boolean;
   publicSiteDefault: boolean;
   alertEmails: boolean;
+  timezone: string;
+  timezoneSaved: boolean;
+  timezoneDefault: string;
 };
 
 const KEY = ['admin', 'settings'];
@@ -36,6 +39,7 @@ export default function AdminSettingsPage() {
   const [name, setName] = useState('');
   const [publicSite, setPublicSite] = useState('default');
   const [alertEmails, setAlertEmails] = useState('on');
+  const [timezone, setTimezone] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
 
@@ -44,6 +48,7 @@ export default function AdminSettingsPage() {
     setName(data.siteName === data.siteNameDefault ? '' : data.siteName);
     setPublicSite(data.publicSiteSaved ? (data.publicSite ? 'on' : 'off') : 'default');
     setAlertEmails(data.alertEmails ? 'on' : 'off');
+    setTimezone(data.timezoneSaved ? data.timezone : '');
   }, [data]);
 
   // The sidebar and tab title read the bootstrap, so a new name or logo shows at once.
@@ -219,6 +224,48 @@ export default function AdminSettingsPage() {
                   Save
                 </Button>
               </FilterBar>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Timezone</CardTitle>
+              <CardDescription>
+                The team's clock. Each channel's posting schedule (set on Accounts) is read in this timezone, so “Monday 9:00 AM” means the same
+                moment for everyone, and it follows daylight saving. Leave it empty for {data.timezoneDefault}.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FilterBar
+                onSubmit={() => {
+                  const z = timezone.trim();
+                  save.mutate({ payload: { timezone: z || null }, message: z ? `Timezone is now ${z}.` : `Timezone reset to ${data.timezoneDefault}.` });
+                }}
+              >
+                <Field wide>
+                  <Label htmlFor="timezone">Timezone</Label>
+                  <Input
+                    id="timezone"
+                    list="timezone-options"
+                    autoComplete="off"
+                    placeholder={data.timezoneDefault}
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                  />
+                  <datalist id="timezone-options">
+                    {(typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []).map((z) => (
+                      <option key={z} value={z} />
+                    ))}
+                  </datalist>
+                </Field>
+                <Button type="button" variant="outline" onClick={() => setTimezone(Intl.DateTimeFormat().resolvedOptions().timeZone)}>
+                  Use this browser's
+                </Button>
+                <Button type="submit" disabled={save.isPending}>
+                  Save
+                </Button>
+              </FilterBar>
+              <p className="mt-3 text-sm text-muted-foreground">Currently {data.timezone}.</p>
             </CardContent>
           </Card>
 

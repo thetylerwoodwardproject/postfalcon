@@ -162,3 +162,26 @@ describe('joining and leaving the team', () => {
     expect(rows).toEqual([{ user_id: String(a.id), access_token: 'fresh' }]);
   });
 });
+
+describe('roles and posting schedules', () => {
+  it('lets only a manager set a schedule, an editor queue against it, and a viewer read the slots', async () => {
+    const manager = await member('manager');
+    const account = await teamAccount(manager.client);
+    const everyDay = [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, time: '09:00' }));
+    expect((await manager.client.patch(`/api/v1/social-accounts/${account.id}/schedule`).send({ posting_schedule: everyDay })).status).toBe(200);
+
+    const editor = await member('editor');
+    expect((await editor.client.patch(`/api/v1/social-accounts/${account.id}/schedule`).send({ posting_schedule: [] })).status).toBe(403);
+    const queued = await editor.client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'queued by an editor', queue: true });
+    expect(queued.status).toBe(201);
+    expect(queued.body.status).toBe('scheduled');
+
+    const viewer = await member('viewer');
+    const from = new Date().toISOString();
+    const to = new Date(Date.now() + 3 * 86400e3).toISOString();
+    const slots = await viewer.client.get('/api/v1/posting-slots').query({ from, to });
+    expect(slots.status).toBe(200);
+    expect(slots.body.slots.length).toBeGreaterThanOrEqual(2);
+    expect((await viewer.client.post('/api/v1/posts').send({ social_account_id: account.id, content: 'no', queue: true })).status).toBe(403);
+  });
+});

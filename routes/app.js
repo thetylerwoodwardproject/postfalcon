@@ -29,7 +29,7 @@ function hostOf(url) {
 router.get(
   '/bootstrap',
   asyncHandler(async (req, res) => {
-    const { siteName, logoUrl } = resolveSettings(await readInstanceSettings());
+    const { siteName, logoUrl, timezone } = resolveSettings(await readInstanceSettings());
     const u = req.user;
     res.json({
       user: {
@@ -46,6 +46,8 @@ router.get(
       },
       siteName,
       logoUrl,
+      // The timezone posting-schedule times (Mon 09:00) are read in.
+      timezone,
       // Shown under the site name in the sidebar, like a shadcn team switcher's subtitle.
       domain: hostOf(process.env.BASE_URL),
       emailEnabled: smtpConfigured(),

@@ -17,6 +17,8 @@ export type Bootstrap = {
   logoUrl: string | null;
   domain: string | null;
   emailEnabled: boolean;
+  /** Team timezone (IANA), which posting-schedule times are read in. */
+  timezone: string;
 };
 
 // Team roles (lib/roles.js on the server, which enforces them; the UI only hides what a role

@@ -218,6 +218,8 @@
   font-weight: 500;
   border: 1px solid transparent;
 }
+.postfalcon-calendar .fc .fc-event.fc-event-draggable { cursor: grab; }
+.postfalcon-calendar .fc .fc-event.fc-event-dragging { cursor: grabbing; }
 .postfalcon-calendar .fc .fc-daygrid-more-link {
   font-size: 0.75rem;
   color: var(--muted-foreground);
@@ -232,3 +234,14 @@
 .fc-event.cal-ghost { opacity: 0.6; border: 1px dashed var(--status-scheduled-foreground); cursor: pointer; }
 [data-theme='dark'] .fc-event.cal-ghost { opacity: 0.75; }
 .fc-event .fc-event-main { color: inherit; }
+
+/* An open slot of a channel's posting schedule: faded, dashed, "+ Add" (Day and Week views). */
+.fc-event.cal-slot {
+  background: transparent;
+  color: var(--muted-foreground);
+  border: 1px dashed var(--border);
+  opacity: 0.85;
+  cursor: pointer;
+}
+.fc-event.cal-slot:hover { background: var(--accent); color: var(--foreground); }
+[data-theme='dark'] .fc-event.cal-slot { border-color: var(--muted-foreground); opacity: 0.7; }

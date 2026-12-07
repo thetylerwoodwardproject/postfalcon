@@ -7,6 +7,7 @@ import { ACCOUNTS_KEY, useSocialAccounts } from '@/lib/accounts';
 import { connectionIssue, PLATFORM_META, type SocialAccount } from '@/lib/platforms';
 import { AppShell } from '@/components/app-shell';
 import { AccountAvatar, PlatformGlyph } from '@/components/account-avatar';
+import { PostingSchedule } from '@/components/posting-schedule';
 import { useConfirm } from '@/components/confirm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -165,6 +166,7 @@ function ConnectedAccounts({ options }: { options?: ConnectOptions }) {
                         <IssueBadge account={a} />
                       </div>
                       {a.platform === 'pinterest' && canManage && <PinterestBoard accountId={a.id} />}
+                      {canManage && <PostingSchedule account={a} />}
                     </div>
                   </div>
                   {canManage && (

@@ -15,6 +15,8 @@ export const PLATFORM_META: Record<string, { label: string; color: string; name:
   linkedin: { label: 'in', color: '#0A66C2', name: 'LinkedIn' },
 };
 
+export type ScheduleSlot = { day: number; time: string };
+
 export type SocialAccount = {
   id: number;
   platform: string;
@@ -24,6 +26,8 @@ export type SocialAccount = {
   reconnect_reason?: string | null;
   token_expires_at?: string | null;
   expires_soon?: boolean;
+  /** Weekly posting slots (Sunday = 0), read in the team timezone. */
+  posting_schedule?: ScheduleSlot[];
 };
 
 // 'reconnect' when the platform rejected the account's credentials (lib/reconnect.js),

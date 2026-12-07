@@ -150,6 +150,40 @@ describe('mcp server', () => {
     }
   }, 20000);
 
+  it('queues a post into an account posting schedule', async () => {
+    const { agent, token } = await createUserWithToken('mcp-queue@example.com');
+    const account = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@mcp' });
+    await agent
+      .patch(`/api/v1/social-accounts/${account.body.id}/schedule`)
+      .send({ posting_schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, time: '09:00' })) });
+
+    const client = await connectMcpClient(token);
+    try {
+      const accounts = toolJson(await client.callTool({ name: 'list_accounts', arguments: {} }));
+      expect(accounts[0].posting_schedule).toHaveLength(7);
+
+      const queued = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: { social_account_id: String(account.body.id), content: 'queued from mcp', queue: true },
+        })
+      );
+      expect(queued.status).toBe('scheduled');
+      expect(new Date(queued.scheduled_for).getUTCHours()).toBe(9);
+
+      // An account without a schedule can't be queued.
+      const bare = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@bare' });
+      const refused = await client.callTool({
+        name: 'create_post',
+        arguments: { social_account_id: String(bare.body.id), content: 'no schedule', queue: true },
+      });
+      expect(refused.isError).toBe(true);
+      expect(refused.content[0].text).toMatch(/posting schedule/);
+    } finally {
+      await client.close();
+    }
+  }, 20000);
+
   it('attaches media from a local file and base64 data, then adds and removes media', async () => {
     const { agent, token } = await createUserWithToken('mcp-media@example.com');
     const account = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@mcp' });
