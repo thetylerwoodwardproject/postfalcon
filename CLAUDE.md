@@ -123,7 +123,7 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      under the ~1MB blob limit with sharp); a card that can't be built never fails
                      the post. Bluesky video (one per post, no images with it, 100MB, 3 min; `composer/bluesky.ts` checks the same) goes through video.bsky.app: a getServiceAuth token from the user's own PDS (host from the session's didDoc), uploadVideo, then a bounded getJobStatus poll, and posts an app.bsky.embed.video. An adapter can
                      also export `fetchAvatar(account) -> url|null` (every live one except Telegram does), which scheduler.js's
-                     daily `refreshAvatars()` (04:45) uses to resync every account's picture — a failed or empty lookup keeps the stored one,
+                     daily `refreshAvatars()` (lib/avatars.js, 04:45; Admin -> Overview has "Refresh pictures now") uses to resync every account's picture — a failed or empty lookup keeps the stored one,
                      and TikTok's signed links expire in days, so it matters. An adapter can
                      also export `fetchMetrics(post) -> {views, likes, comments, shares}` (any field
                      null if that platform doesn't report it) — optional, only mastodon/bluesky/pixelfed/lemmy/
