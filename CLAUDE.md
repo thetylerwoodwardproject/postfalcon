@@ -228,8 +228,8 @@ public/style.css     The EJS pages' stylesheet, CSS custom properties for themin
                      Only the public/auth pages use it (the old in-app rules were pruned after the React
                      cutover); the React app's styles live in web/src/index.css.
 web/                 The React app for every logged-in page — see "React front end" below
-lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 8 MCP tools
-                     (list_accounts/list_posts/create_post/update_post/delete_post/add_post_media/
+lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 9 MCP tools
+                     (list_accounts/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
                      remove_post_media/get_analytics_summary) are defined, each a thin call against
                      Postcaster's own REST API. Media items take a `url` (sent on as media_urls: the
                      server downloads it via lib/remoteMedia.js, which refuses private/loopback
@@ -404,7 +404,11 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   responds `{ crosspost_group_id, posts: [...] }`; N==1 responds the bare post (unchanged).
 - Repeated posts: `posts.repeat_interval` (daily/weekly/monthly) + optional `repeat_until` + `repeat_parent_id`.
   After a recurring post publishes, `scheduler.js` `scheduleNextOccurrence()` clones the next occurrence (with
-  copied media, 1-year hard cap).
+  copied media, 1-year hard cap). Only that next row exists, so the calendar draws the dates after it as
+  read-only ghosts computed in the browser (`web/src/lib/recurrence.ts`, mirrors `addInterval` — keep them in step);
+  clicking one opens the real post.
+- Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft on the same channel
+  (text, platform options, its own media copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat, one channel only).
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from
   `scheduler.js` on `post.published` / `post.failed`. Each POST carries `X-Postfalcon-Event` and
   `X-Postfalcon-Signature: sha256=<hmac-sha256 of the raw body with the endpoint secret>`, 8s timeout, no retry.

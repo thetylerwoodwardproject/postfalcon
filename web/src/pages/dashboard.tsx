@@ -8,11 +8,12 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
 import type { DateClickArg, EventReceiveArg } from '@fullcalendar/interaction';
 import type { EventClickArg, EventContentArg, EventDropArg, EventInput } from '@fullcalendar/core';
-import { AlertTriangleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlusIcon, RotateCwIcon, XIcon } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, Loader2Icon, PlusIcon, RepeatIcon, RotateCwIcon, XIcon } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useSocialAccounts } from '@/lib/accounts';
 import { useBootstrap, useCan } from '@/lib/bootstrap';
 import { connectionIssue } from '@/lib/platforms';
+import { expandOccurrences } from '@/lib/recurrence';
 import { ONBOARDING_KEY, platformName, postsQuery, readablePostError, refreshDashboard, type Post, type PostStatus } from '@/lib/posts';
 import { AppShell, AppLink } from '@/components/app-shell';
 import { useConfirm } from '@/components/confirm';
@@ -402,6 +403,8 @@ export default function DashboardPage() {
   const [statuses, setStatuses] = useState<string[]>(savedStatuses);
   const [view, setView] = useState(savedView);
   const [title, setTitle] = useState('');
+  // The dates the calendar is showing, so repeating posts can be drawn across them.
+  const [range, setRange] = useState<{ start: Date; end: Date } | null>(null);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   const [failedDismissedAt, setFailedDismissedAt] = useState(() => {
     try {
@@ -453,21 +456,33 @@ export default function DashboardPage() {
   const expiring = accounts.filter((a) => connectionIssue(a) === 'expiring');
   const names = (list: typeof accounts) => list.map((a) => a.display_name).join(', ');
 
-  const events: EventInput[] = useMemo(
-    () =>
-      (calendarQuery.data ?? [])
-        .filter((p) => p.scheduled_for)
-        .map((p) => ({
-          id: String(p.id),
-          title: shorten(p.content),
-          start: p.scheduled_for!,
-          classNames: [`cal-status-${p.status}`],
-          // Only a still-scheduled post can move; a posted (or failed) one's slot is history.
-          editable: canEdit && p.status === 'scheduled',
-          extendedProps: { post: p },
-        })),
-    [calendarQuery.data, canEdit]
-  );
+  const events: EventInput[] = useMemo(() => {
+    const posts = (calendarQuery.data ?? []).filter((p) => p.scheduled_for);
+    const real: EventInput[] = posts.map((p) => ({
+      id: String(p.id),
+      title: shorten(p.content),
+      start: p.scheduled_for!,
+      classNames: [`cal-status-${p.status}`],
+      // Only a still-scheduled post can move; a posted (or failed) one's slot is history.
+      editable: canEdit && p.status === 'scheduled',
+      extendedProps: { post: p },
+    }));
+    // A repeating post only has its next date saved (the one after it is created when it
+    // publishes), so draw the dates after that as read-only ghosts. Clicking one opens the post.
+    const ghosts: EventInput[] = range
+      ? posts.flatMap((p) =>
+          expandOccurrences(p, range.start, range.end).map((d, n) => ({
+            id: `ghost-${p.id}-${d.getTime()}-${n}`,
+            title: shorten(p.content),
+            start: d,
+            classNames: ['cal-status-scheduled', 'cal-ghost'],
+            editable: false,
+            extendedProps: { post: p, ghost: true },
+          }))
+        )
+      : [];
+    return [...real, ...ghosts];
+  }, [calendarQuery.data, canEdit, range]);
 
   const drafts = draftsQuery.data ?? [];
   const draftPlatforms = [...new Set(drafts.map((p) => p.platform))].sort();
@@ -569,6 +584,7 @@ export default function DashboardPage() {
   };
 
   const onEventDrop = async (info: EventDropArg) => {
+    if (info.event.extendedProps.ghost) return info.revert();
     try {
       await patch(info.event.id, { scheduled_for: info.event.start!.toISOString() });
       refreshDashboard(qc);
@@ -593,10 +609,25 @@ export default function DashboardPage() {
     }
   };
 
+  // Copies a post (any status) into a new draft, with its own media, and opens it to edit.
+  const duplicate = async (post: Post) => {
+    try {
+      const copy = await api<Post>(`/api/v1/posts/${post.id}/duplicate`, { method: 'POST' });
+      refreshDashboard(qc);
+      toast.success('Draft created from a copy of the post.');
+      openEdit(copy);
+    } catch (err) {
+      toast.error(errorMessage(err));
+      throw err;
+    }
+  };
+  const duplicateQuietly = (post: Post) => void duplicate(post).catch(() => {});
+
   const onEventClick = async (info: EventClickArg) => {
     const post = info.event.extendedProps.post as Post;
+    const ghost = Boolean(info.event.extendedProps.ghost);
     if (!canEdit) {
-      const when = new Date(post.posted_at || post.scheduled_for!).toLocaleString();
+      const when = (ghost && info.event.start ? info.event.start : new Date(post.posted_at || post.scheduled_for!)).toLocaleString();
       await confirm(`${post.account_display_name || platformName(post.platform)} · ${when}\n\n${post.content}`, {
         title: `${post.status[0].toUpperCase()}${post.status.slice(1)} post`,
         confirmText: 'Close',
@@ -617,7 +648,7 @@ export default function DashboardPage() {
       const when = new Date(post.posted_at || post.scheduled_for!).toLocaleString();
       const ok = await confirm(
         `Posted to ${post.account_display_name || 'this channel'} on ${when}.\n\n${post.content}\n\nPublished posts can't be edited. Removing it here only clears it from ${boot?.siteName ?? 'here'}. It stays live on the platform.`,
-        { title: 'Published post', confirmText: `Remove from ${boot?.siteName ?? 'here'}`, cancelText: 'Close', destructive: true }
+        { title: 'Published post', confirmText: `Remove from ${boot?.siteName ?? 'here'}`, cancelText: 'Close', destructive: true, extra: { label: 'Duplicate', onSelect: () => duplicateQuietly(post) } }
       );
       if (!ok) return;
     } else {
@@ -627,6 +658,7 @@ export default function DashboardPage() {
         title: post.status === 'failed' ? 'Failed post' : 'Canceled post',
         confirmText: 'Delete',
         destructive: true,
+        extra: { label: 'Duplicate', onSelect: () => duplicateQuietly(post) },
       });
       if (!ok) return;
     }
@@ -645,6 +677,7 @@ export default function DashboardPage() {
         <PlatformBadge platform={post.platform} size="size-4" glyph="size-2.5" />
         {arg.timeText && <span className="hidden shrink-0 font-normal opacity-80 sm:inline">{arg.timeText}</span>}
         <span className="min-w-0 truncate">{arg.event.title}</span>
+        {post.repeat_interval && <RepeatIcon className="hidden size-3 shrink-0 opacity-80 sm:block" aria-label={`Repeats ${post.repeat_interval}`} />}
         {post.status === 'posted' && <CheckIcon className="size-3.5 shrink-0" aria-label="Posted" />}
         {post.status === 'posting' && <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-label="Publishing now" />}
         {post.status === 'failed' && canEdit && (
@@ -804,7 +837,10 @@ export default function DashboardPage() {
               droppable={canEdit}
               eventAllow={(_, dragged) => (dragged?.extendedProps.post as Post | undefined)?.status === 'scheduled' || !dragged?.extendedProps.post}
               dayCellClassNames={(arg) => (arg.isPast ? ['fc-day-past'] : [])}
-              datesSet={(info) => setTitle(info.view.title)}
+              datesSet={(info) => {
+                setTitle(info.view.title);
+                setRange({ start: info.start, end: info.end });
+              }}
               events={events}
               eventContent={eventContent}
               dateClick={onDateClick}
@@ -869,6 +905,9 @@ export default function DashboardPage() {
                         <Button variant="ghost" size="sm" className="h-8" onClick={() => openEdit(p)}>
                           Edit
                         </Button>
+                        <Button variant="ghost" size="sm" className="h-8" onClick={() => duplicateQuietly(p)}>
+                          Duplicate
+                        </Button>
                         <Button variant="ghost" size="sm" className="h-8 text-destructive hover:text-destructive" onClick={() => deleteDraft(p)}>
                           Delete
                         </Button>
@@ -899,6 +938,7 @@ export default function DashboardPage() {
             soon();
           }}
           onSaved={onSaved}
+          onDuplicate={duplicate}
         />
       )}
     </AppShell>

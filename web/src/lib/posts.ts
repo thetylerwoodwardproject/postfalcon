@@ -32,6 +32,8 @@ export type Post = {
   media?: PostMedia[];
   repeat_interval: 'daily' | 'weekly' | 'monthly' | null;
   repeat_until: string | null;
+  repeat_parent_id?: number | null;
+  crosspost_group_id?: string | null;
   platform_options?: { tiktok?: TikTokOptions; youtube?: YouTubeOptions } | null;
 };
 

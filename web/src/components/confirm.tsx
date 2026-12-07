@@ -9,12 +9,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 
 // The React stand-in for public/common.js's confirmDialog(): `await confirm(message, opts)`
 // resolves true or false. Never a native confirm() (a product rule, see CLAUDE.md).
 
 // cancelText: null shows only the confirm button, for a message that just needs closing.
-type ConfirmOptions = { title?: string; confirmText?: string; cancelText?: string | null; destructive?: boolean };
+// extra adds a third button: it closes the dialog (the promise resolves false) and then runs onSelect.
+type ConfirmOptions = {
+  title?: string;
+  confirmText?: string;
+  cancelText?: string | null;
+  destructive?: boolean;
+  extra?: { label: string; onSelect: () => void };
+};
 type ConfirmFn = (message: string, options?: ConfirmOptions) => Promise<boolean>;
 
 const ConfirmContext = createContext<ConfirmFn | null>(null);
@@ -49,6 +57,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             {options.cancelText !== null && <AlertDialogCancel>{options.cancelText ?? 'Cancel'}</AlertDialogCancel>}
+            {options.extra && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const run = options.extra!.onSelect;
+                  settle(false);
+                  run();
+                }}
+              >
+                {options.extra.label}
+              </Button>
+            )}
             <AlertDialogAction variant={options.destructive ? 'destructive' : 'default'} onClick={() => settle(true)}>
               {options.confirmText ?? 'Confirm'}
             </AlertDialogAction>

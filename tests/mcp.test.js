@@ -56,6 +56,7 @@ const ALL_TOOLS = [
   'add_post_media',
   'create_post',
   'delete_post',
+  'duplicate_post',
   'get_analytics_summary',
   'list_accounts',
   'list_posts',
@@ -131,7 +132,16 @@ describe('mcp server', () => {
       expect(scheduledList).toHaveLength(1);
       expect(scheduledList[0].id).toBe(post.id);
 
+      const copy = toolJson(await client.callTool({ name: 'duplicate_post', arguments: { post_id: String(post.id) } }));
+      expect(copy.id).not.toBe(post.id);
+      expect(copy.status).toBe('draft');
+      expect(copy.content).toBe('hello from mcp');
+      expect(copy.scheduled_for).toBeNull();
+      const withCopy = toolJson(await client.callTool({ name: 'list_posts', arguments: {} }));
+      expect(withCopy).toHaveLength(2);
+
       await client.callTool({ name: 'delete_post', arguments: { post_id: String(post.id) } });
+      await client.callTool({ name: 'delete_post', arguments: { post_id: String(copy.id) } });
 
       const afterDelete = toolJson(await client.callTool({ name: 'list_posts', arguments: {} }));
       expect(afterDelete).toHaveLength(0);
