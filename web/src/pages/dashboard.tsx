@@ -16,6 +16,7 @@ import { connectionIssue } from '@/lib/platforms';
 import { expandOccurrences } from '@/lib/recurrence';
 import { moveProblem } from '@/lib/schedule';
 import { RescheduleDialog } from '@/components/reschedule-dialog';
+import { FailedPostDialog } from '@/components/failed-post-dialog';
 import { ONBOARDING_KEY, platformName, postsQuery, readablePostError, refreshDashboard, type Post, type PostStatus } from '@/lib/posts';
 import { usePostingSlots } from '@/lib/slots';
 import { AppShell, AppLink } from '@/components/app-shell';
@@ -281,7 +282,7 @@ function Onboarding({ onWrite, siteName }: { onWrite: () => void; siteName: stri
   );
 }
 
-function Banner({ children, onDismiss, href }: { children: React.ReactNode; onDismiss?: () => void; href?: string }) {
+function Banner({ children, onDismiss, href, action }: { children: React.ReactNode; onDismiss?: () => void; href?: string; action?: React.ReactNode }) {
   const body = (
     <>
       <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
@@ -297,6 +298,7 @@ function Banner({ children, onDismiss, href }: { children: React.ReactNode; onDi
       ) : (
         body
       )}
+      {action}
       {onDismiss && (
         <button type="button" aria-label="Dismiss" title="Dismiss until another post fails" onClick={onDismiss} className="-my-0.5 rounded-sm p-0.5 opacity-70 hover:opacity-100">
           <XIcon className="size-4" />
@@ -411,6 +413,8 @@ export default function DashboardPage() {
   const [composer, setComposer] = useState<ComposerState | null>(null);
   // The scheduled post whose Reschedule card is open.
   const [quick, setQuick] = useState<Post | null>(null);
+  // The failed post whose card is open.
+  const [failedCard, setFailedCard] = useState<Post | null>(null);
   const [failedDismissedAt, setFailedDismissedAt] = useState(() => {
     try {
       return localStorage.getItem(FAILED_DISMISSED_KEY);
@@ -568,12 +572,15 @@ export default function DashboardPage() {
   // the scheduler's next run.
   const retry = async (id: string) => {
     if (!(await confirm('Retry this failed post? It will be sent again on the next scheduling run.', { confirmText: 'Retry' }))) return;
-    try {
-      await patch(id, { status: 'scheduled' });
-      watch([{ id: Number(id) }], 'Retrying — this usually takes under a minute.');
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
+    await retryPosts([Number(id)]);
+  };
+  const retryPosts = async (ids: number[]) => {
+    const results = await Promise.allSettled(ids.map((id) => patch(id, { status: 'scheduled' })));
+    const ok = ids.filter((_, i) => results[i].status === 'fulfilled');
+    const bad = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (bad) toast.error(errorMessage(bad.reason));
+    if (ok.length) watch(ok.map((id) => ({ id })), ok.length === 1 ? 'Retrying — this usually takes under a minute.' : `Retrying ${ok.length} posts — this usually takes under a minute.`);
+    else refreshDashboard(qc);
   };
 
   const isPastDay = (d: Date) => {
@@ -665,6 +672,7 @@ export default function DashboardPage() {
       return;
     }
     if (post.status === 'posting') return void toast.warning('This post is being published right now.');
+    if (post.status === 'failed') return void setFailedCard(post);
     if (post.status === 'scheduled') {
       try {
         setQuick({ ...post, ...(await api<Post>(`/api/v1/posts/${post.id}`)) });
@@ -681,10 +689,8 @@ export default function DashboardPage() {
       );
       if (!ok) return;
     } else {
-      const why =
-        post.status === 'failed' ? `\n\nWhy it failed: ${readablePostError(post.error_message)}\nFix the cause, then use ↻ on the calendar to retry.` : '';
-      const ok = await confirm(`${post.content}\n${new Date(post.scheduled_for!).toLocaleString()}${why}\n\nDelete this post?`, {
-        title: post.status === 'failed' ? 'Failed post' : 'Canceled post',
+      const ok = await confirm(`${post.content}\n${new Date(post.scheduled_for!).toLocaleString()}\n\nDelete this post?`, {
+        title: 'Canceled post',
         confirmText: 'Delete',
         destructive: true,
         extra: { label: 'Duplicate', onSelect: () => duplicateQuietly(post) },
@@ -760,7 +766,16 @@ export default function DashboardPage() {
       }
     >
       {showFailed && latestFailed && (
-        <Banner onDismiss={dismissFailed}>
+        <Banner
+          onDismiss={dismissFailed}
+          action={
+            canEdit && (
+              <Button type="button" size="sm" variant="outline" className="h-7 shrink-0 border-destructive/40 bg-transparent text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => void retryPosts(failed.map((p) => Number(p.id)))}>
+                {failed.length === 1 ? 'Retry' : `Retry all ${failed.length}`}
+              </Button>
+            )
+          }
+        >
           {failed.length === 1
             ? `A post failed to send. ${latestFailed.account_display_name || nameFor(latestFailed)}: ${readablePostError(latestFailed.error_message)}`
             : `${failed.length} posts failed to send (Failed filter on the calendar). Latest: ${latestFailed.account_display_name || nameFor(latestFailed)}: ${readablePostError(latestFailed.error_message)}`}
@@ -988,6 +1003,35 @@ export default function DashboardPage() {
           onDuplicate={(p) => {
             setQuick(null);
             duplicateQuietly(p);
+          }}
+        />
+      )}
+      {failedCard && (
+        <FailedPostDialog
+          post={failedCard}
+          canEdit={canEdit}
+          onClose={() => setFailedCard(null)}
+          onRetry={async (p) => {
+            setFailedCard(null);
+            await retryPosts([Number(p.id)]);
+          }}
+          onEdit={(p) => {
+            setFailedCard(null);
+            openEdit(p);
+          }}
+          onDuplicate={(p) => {
+            setFailedCard(null);
+            duplicateQuietly(p);
+          }}
+          onDelete={async (p) => {
+            if (!(await confirm('Delete this failed post?', { confirmText: 'Delete', destructive: true }))) return;
+            try {
+              await del(p.id);
+              setFailedCard(null);
+              refreshDashboard(qc);
+            } catch (err) {
+              toast.error(errorMessage(err));
+            }
           }}
         />
       )}
