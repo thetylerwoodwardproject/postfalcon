@@ -77,6 +77,15 @@ describe('lemmy connect', () => {
     expect(rows[0].metadata).toMatchObject({ auth: 'jwt', api_version: 'v3' });
   });
 
+  it('asks Lemmy for a login that does not lapse after a week', async () => {
+    const client = await loginNewUser();
+    const fetchMock = mockLemmy();
+    vi.stubGlobal('fetch', fetchMock);
+    await client.post('/api/lemmy/connect').send(body);
+    const login = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/user/login'));
+    expect(JSON.parse(login[1].body).stay_logged_in).toBe(true);
+  });
+
   it('connects an account with 2FA by sending the current code, and never stores it', async () => {
     const client = await loginNewUser();
     const fetchMock = mockLemmy({ requireTotp: true });
