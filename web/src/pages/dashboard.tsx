@@ -14,6 +14,8 @@ import { useSocialAccounts } from '@/lib/accounts';
 import { useBootstrap, useCan } from '@/lib/bootstrap';
 import { connectionIssue } from '@/lib/platforms';
 import { expandOccurrences } from '@/lib/recurrence';
+import { moveProblem } from '@/lib/schedule';
+import { RescheduleDialog } from '@/components/reschedule-dialog';
 import { ONBOARDING_KEY, platformName, postsQuery, readablePostError, refreshDashboard, type Post, type PostStatus } from '@/lib/posts';
 import { AppShell, AppLink } from '@/components/app-shell';
 import { useConfirm } from '@/components/confirm';
@@ -34,7 +36,7 @@ import { cn } from '@/lib/utils';
 const STATUS_KEY = 'postfalcon-calendar-statuses-v2';
 const VIEW_KEY = 'postfalcon-calendar-view';
 const CAL_STATUSES = ['scheduled', 'failed', 'posted', 'canceled'] as const;
-const VIEWS = ['dayGridMonth', 'timeGridWeek'] as const;
+const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth'] as const;
 const FAILED_DISMISSED_KEY = 'postfalcon-failed-banner-dismissed';
 
 function savedStatuses(): string[] {
@@ -406,6 +408,8 @@ export default function DashboardPage() {
   // The dates the calendar is showing, so repeating posts can be drawn across them.
   const [range, setRange] = useState<{ start: Date; end: Date } | null>(null);
   const [composer, setComposer] = useState<ComposerState | null>(null);
+  // The scheduled post whose Reschedule card is open.
+  const [quick, setQuick] = useState<Post | null>(null);
   const [failedDismissedAt, setFailedDismissedAt] = useState(() => {
     try {
       return localStorage.getItem(FAILED_DISMISSED_KEY);
@@ -585,6 +589,12 @@ export default function DashboardPage() {
 
   const onEventDrop = async (info: EventDropArg) => {
     if (info.event.extendedProps.ghost) return info.revert();
+    const problem = moveProblem(info.event.start!);
+    if (problem) {
+      info.revert();
+      toast.error(problem);
+      return;
+    }
     try {
       await patch(info.event.id, { scheduled_for: info.event.start!.toISOString() });
       refreshDashboard(qc);
@@ -638,7 +648,7 @@ export default function DashboardPage() {
     if (post.status === 'posting') return void toast.warning('This post is being published right now.');
     if (post.status === 'scheduled') {
       try {
-        openEdit(await api<Post>(`/api/v1/posts/${post.id}`));
+        setQuick({ ...post, ...(await api<Post>(`/api/v1/posts/${post.id}`)) });
       } catch (err) {
         toast.error(errorMessage(err));
       }
@@ -792,8 +802,9 @@ export default function DashboardPage() {
                   api_()?.changeView(v);
                 }}
               >
-                <ToggleGroupItem value="dayGridMonth">Month</ToggleGroupItem>
+                <ToggleGroupItem value="timeGridDay">Day</ToggleGroupItem>
                 <ToggleGroupItem value="timeGridWeek">Week</ToggleGroupItem>
+                <ToggleGroupItem value="dayGridMonth">Month</ToggleGroupItem>
               </ToggleGroup>
             </div>
             <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Show posts that are">
@@ -819,7 +830,7 @@ export default function DashboardPage() {
             </div>
             <CardDescription>
               {canEdit
-                ? 'Click a day or time slot to schedule a post there. Drag a scheduled post to move it, or drag a draft onto a date to schedule it.'
+                ? 'Click a day or time slot to schedule a post there. Drag a scheduled post to move it, or click it to pick a new day and time. Drag a draft onto a date to schedule it.'
                 : "The team's posts. Click one to read it."}
             </CardDescription>
           </CardHeader>
@@ -835,7 +846,16 @@ export default function DashboardPage() {
               editable={canEdit}
               eventDurationEditable={false}
               droppable={canEdit}
-              eventAllow={(_, dragged) => (dragged?.extendedProps.post as Post | undefined)?.status === 'scheduled' || !dragged?.extendedProps.post}
+              allDaySlot={false}
+              snapDuration="00:15:00"
+              longPressDelay={300}
+              eventLongPressDelay={300}
+              eventAllow={(drop, dragged) => {
+                const post = dragged?.extendedProps.post as Post | undefined;
+                // A post that's already on the calendar may only land on a future time; a draft
+                // being dropped gets the same check in onEventReceive.
+                return post ? post.status === 'scheduled' && !moveProblem(drop.start) : true;
+              }}
               dayCellClassNames={(arg) => (arg.isPast ? ['fc-day-past'] : [])}
               datesSet={(info) => {
                 setTitle(info.view.title);
@@ -925,6 +945,25 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {quick && (
+        <RescheduleDialog
+          post={quick}
+          onClose={() => setQuick(null)}
+          onMoved={() => {
+            setQuick(null);
+            soon();
+          }}
+          onEdit={(p) => {
+            setQuick(null);
+            openEdit(p);
+          }}
+          onDuplicate={(p) => {
+            setQuick(null);
+            duplicateQuietly(p);
+          }}
+        />
+      )}
 
       {composer && (
         <Composer

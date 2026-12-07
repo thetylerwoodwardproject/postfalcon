@@ -218,6 +218,8 @@
   font-weight: 500;
   border: 1px solid transparent;
 }
+.postfalcon-calendar .fc .fc-event.fc-event-draggable { cursor: grab; }
+.postfalcon-calendar .fc .fc-event.fc-event-dragging { cursor: grabbing; }
 .postfalcon-calendar .fc .fc-daygrid-more-link {
   font-size: 0.75rem;
   color: var(--muted-foreground);

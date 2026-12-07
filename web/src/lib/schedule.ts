@@ -58,3 +58,11 @@ export function scheduleSummary(date: string, time: string, now = Date.now()) {
   const label = when.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return { warning: false, text: `Publishes ${label} (${relativeTime(when, now)}).` };
 }
+
+// Why a post can't be moved to `when`, or null when it can. Shared by the calendar's drag and
+// drop and its Reschedule card; the server refuses a past scheduled_for too.
+export function moveProblem(when: Date, now = Date.now()) {
+  if (Number.isNaN(when.getTime())) return 'Pick a date and time.';
+  if (when.getTime() <= now) return "Can't move a post into the past.";
+  return null;
+}
