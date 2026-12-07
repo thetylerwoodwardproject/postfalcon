@@ -9,6 +9,7 @@ import { uploadMedia } from '../middleware/upload.js';
 import { storeUploadedFiles, copyMedia, deleteMedia, mediaUrl } from '../lib/storage.js';
 import { downloadAllMedia, discardStagedFiles } from '../lib/remoteMedia.js';
 import { logProductEvent } from '../lib/activityLog.js';
+import { cloneMedia } from '../lib/postMedia.js';
 
 const router = Router();
 
@@ -265,6 +266,38 @@ router.get(
     if (result.rows.length === 0) return res.status(404).json({ error: 'not found' });
     const [post] = await attachMedia(result.rows);
     res.json(post);
+  })
+);
+
+// Duplicate a post (any status) as a new draft on the same channel: same text, platform options
+// and its own copies of the media. Schedule, repeat settings, status history and metrics are not
+// carried over; a cross-posted post duplicates only this channel's post.
+router.post(
+  '/:id/duplicate',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req, res);
+    if (id === null) return;
+    const { rows } = await pool.query(
+      'SELECT social_account_id, content, platform_options FROM posts WHERE id = $1',
+      [id]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'not found' });
+    const src = rows[0];
+    const created = await pool.query(
+      `INSERT INTO posts (user_id, social_account_id, content, status, platform_options)
+       VALUES ($1, $2, $3, 'draft', $4)
+       RETURNING *`,
+      [req.user.id, src.social_account_id, src.content, src.platform_options ?? {}]
+    );
+    await cloneMedia(id, created.rows[0].id);
+    await logProductEvent(req.user.id, 'post_created', {
+      postId: created.rows[0].id,
+      status: 'draft',
+      channels: 1,
+      duplicatedFrom: id,
+    }).catch((err) => req.log.error({ err }, 'failed to record product event'));
+    const [post] = await attachMedia(created.rows);
+    res.status(201).json(post);
   })
 );
 

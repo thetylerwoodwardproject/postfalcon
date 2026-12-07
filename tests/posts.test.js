@@ -407,6 +407,57 @@ describe('cross-posting', () => {
   });
 });
 
+describe('duplicating a post', () => {
+  it('copies a repeating scheduled post into a plain draft with its own media', async () => {
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+    const when = new Date(Date.now() + 3600_000).toISOString();
+    const original = await client
+      .post('/api/v1/posts')
+      .field('social_account_id', String(account.body.id))
+      .field('content', 'weekly special')
+      .field('scheduled_for', when)
+      .field('repeat_interval', 'weekly')
+      .attach('media', Buffer.from('img-bytes'), 'pic.jpg', { contentType: 'image/jpeg' });
+    expect(original.status).toBe(201);
+
+    const res = await client.post(`/api/v1/posts/${original.body.id}/duplicate`);
+    expect(res.status).toBe(201);
+    expect(res.body.id).not.toBe(original.body.id);
+    expect(res.body.status).toBe('draft');
+    expect(res.body.content).toBe('weekly special');
+    expect(res.body.social_account_id).toBe(account.body.id);
+    expect(res.body.scheduled_for).toBeNull();
+    expect(res.body.repeat_interval).toBeNull();
+    expect(res.body.repeat_parent_id).toBeNull();
+    expect(res.body.media).toHaveLength(1);
+    expect(res.body.media[0].url).not.toBe(original.body.media[0].url);
+    expect(fs.existsSync(path.join(uploadDir, path.basename(res.body.media[0].url)))).toBe(true);
+  });
+
+  it('works on a posted post and keeps platform options', async () => {
+    const client = await loginNewUser();
+    const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
+    const { rows } = await pool.query(
+      `INSERT INTO posts (user_id, social_account_id, content, status, posted_at, platform_options)
+       VALUES ((SELECT id FROM users ORDER BY id DESC LIMIT 1), $1, 'old news', 'posted', now(), $2)
+       RETURNING id`,
+      [account.body.id, { youtube: { title: 'Hi' } }]
+    );
+    const res = await client.post(`/api/v1/posts/${rows[0].id}/duplicate`);
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe('draft');
+    expect(res.body.platform_options).toEqual({ youtube: { title: 'Hi' } });
+    expect(res.body.posted_at).toBeNull();
+  });
+
+  it('404s for a missing post and requires auth', async () => {
+    const client = await loginNewUser();
+    expect((await client.post('/api/v1/posts/999999/duplicate')).status).toBe(404);
+    expect((await request(app).post('/api/v1/posts/1/duplicate')).status).toBe(401);
+  });
+});
+
 describe('repeated posts', () => {
   it('stores repeat_interval and repeat_until on a scheduled post', async () => {
     const client = await loginNewUser();

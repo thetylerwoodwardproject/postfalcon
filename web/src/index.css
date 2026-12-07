@@ -228,4 +228,7 @@
 .fc-event.cal-status-posted { background: var(--status-posted); color: var(--status-posted-foreground); }
 .fc-event.cal-status-failed { background: var(--status-failed); color: var(--status-failed-foreground); }
 .fc-event.cal-status-canceled { background: var(--status-canceled); color: var(--status-canceled-foreground); }
+/* A later date of a repeating post: not saved yet, so drawn faded with a dashed edge. */
+.fc-event.cal-ghost { opacity: 0.6; border: 1px dashed var(--status-scheduled-foreground); cursor: pointer; }
+[data-theme='dark'] .fc-event.cal-ghost { opacity: 0.75; }
 .fc-event .fc-event-main { color: inherit; }

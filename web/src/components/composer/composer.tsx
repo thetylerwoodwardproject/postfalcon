@@ -82,6 +82,7 @@ export function Composer({
   defaultAccountId,
   onClose,
   onSaved,
+  onDuplicate,
 }: {
   accounts: SocialAccount[];
   editing: Post | null;
@@ -89,6 +90,8 @@ export function Composer({
   defaultAccountId: number | null;
   onClose: () => void;
   onSaved: (result: ComposerResult) => void;
+  // Copies the saved post into a new draft and reopens the composer on it (the caller does both).
+  onDuplicate?: (post: Post) => Promise<void>;
 }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
@@ -278,6 +281,17 @@ export function Composer({
     )
       return;
     onClose();
+  };
+
+  const duplicate = async () => {
+    if (!editing || !onDuplicate) return;
+    if (dirty && !(await confirm('Duplicate the saved version of this post? Your unsaved changes won’t be copied.', { confirmText: 'Duplicate', title: 'Duplicate post' }))) return;
+    try {
+      setBusy('Duplicating…');
+      await onDuplicate(editing);
+    } finally {
+      setBusy(null);
+    }
   };
 
   const remove = async () => {
@@ -597,6 +611,11 @@ export function Composer({
             {editing && (
               <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={remove} disabled={!!busy}>
                 Delete
+              </Button>
+            )}
+            {editing && onDuplicate && (
+              <Button type="button" variant="ghost" onClick={duplicate} disabled={!!busy}>
+                Duplicate
               </Button>
             )}
             <div className="ml-auto flex gap-2">

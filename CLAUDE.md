@@ -404,7 +404,11 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   responds `{ crosspost_group_id, posts: [...] }`; N==1 responds the bare post (unchanged).
 - Repeated posts: `posts.repeat_interval` (daily/weekly/monthly) + optional `repeat_until` + `repeat_parent_id`.
   After a recurring post publishes, `scheduler.js` `scheduleNextOccurrence()` clones the next occurrence (with
-  copied media, 1-year hard cap).
+  copied media, 1-year hard cap). Only that next row exists, so the calendar draws the dates after it as
+  read-only ghosts computed in the browser (`web/src/lib/recurrence.ts`, mirrors `addInterval` — keep them in step);
+  clicking one opens the real post.
+- Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft on the same channel
+  (text, platform options, its own media copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat, one channel only).
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from
   `scheduler.js` on `post.published` / `post.failed`. Each POST carries `X-Postfalcon-Event` and
   `X-Postfalcon-Signature: sha256=<hmac-sha256 of the raw body with the endpoint secret>`, 8s timeout, no retry.
