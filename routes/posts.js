@@ -108,9 +108,18 @@ const youtubeOptions = jsonOptions(
   })
 );
 
+// Lemmy posts need a title (else the first line of the text is used) and can carry a link.
+const lemmyOptions = jsonOptions(
+  z.object({
+    title: z.string().trim().min(1).max(200).optional(),
+    url: z.string().url().max(2000).optional(),
+    nsfw: z.boolean().default(false),
+  })
+);
+
 // Which request field carries each platform's per-post settings. A cross-post stores each
 // platform's settings only on that platform's posts.
-const PLATFORM_OPTION_FIELDS = { tiktok: 'tiktok_options', youtube: 'youtube_options' };
+const PLATFORM_OPTION_FIELDS = { tiktok: 'tiktok_options', youtube: 'youtube_options', lemmy: 'lemmy_options' };
 
 function platformOptionsFor(platform, body) {
   const field = PLATFORM_OPTION_FIELDS[platform];
@@ -132,6 +141,7 @@ const createPostSchema = z
     queue: publishNow,
     tiktok_options: tiktokOptions,
     youtube_options: youtubeOptions,
+    lemmy_options: lemmyOptions,
   })
   .refine((d) => d.social_account_id || (d.social_account_ids && d.social_account_ids.length), {
     message: 'social_account_id or social_account_ids is required',
@@ -155,6 +165,7 @@ const updatePostSchema = z
     publish_now: publishNow,
     tiktok_options: tiktokOptions,
     youtube_options: youtubeOptions,
+    lemmy_options: lemmyOptions,
   })
   .refine((data) => Object.keys(data).some((k) => k !== 'publish_now' || data.publish_now), {
     message: 'no fields to update',

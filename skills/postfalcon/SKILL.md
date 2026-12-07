@@ -104,9 +104,11 @@ one post per account, each with its own `id` and `status`.
 | LinkedIn | text (posts to the user's personal profile) |
 | Bluesky | text up to 300 characters, optional images |
 | Threads | text up to 500 characters, optional images or video |
+| Pixelfed | at least one image (up to 10), text is the caption |
+| Lemmy | text. The title is `lemmy_options.title`, or the first line of the text. Optional `lemmy_options`: `{"title": "...", "url": "https://...", "nsfw": false}`. The first image becomes the post's picture. Each account posts to one community |
 | Mastodon, Telegram, Facebook Pages | text, optional images or video |
 
-In JSON bodies pass `youtube_options` / `tiktok_options` as objects; in multipart, as a JSON string
+In JSON bodies pass `youtube_options` / `tiktok_options` / `lemmy_options` as objects; in multipart, as a JSON string
 (`-F 'tiktok_options={"privacy_level":"SELF_ONLY"}'`). In a cross-post each applies only to that
 platform's post.
 

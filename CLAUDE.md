@@ -2,8 +2,11 @@
 
 Social media post scheduler. Node.js/Express backend, Postgres. The logged-in app is a React single-page app in
 `web/` (see "React front end" below); the public and auth pages (landing, blog, API docs, legal, login,
-signup, password reset, the OAuth consent screen) are EJS server-rendered views with small vanilla JS scripts. Users connect social accounts (live: Mastodon, Bluesky, Facebook, Instagram,
-Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn — LinkedIn is still `unlisted` in the registry, i.e. off by
+signup, password reset, the OAuth consent screen) are EJS server-rendered views with small vanilla JS scripts. Users connect social accounts (live: Mastodon, Bluesky, Pixelfed, Lemmy, Facebook, Instagram,
+Threads, Telegram, YouTube, TikTok, Pinterest, LinkedIn — Pixelfed (`routes/pixelfed.js`, Mastodon-style OAuth that reuses
+the `mastodon_apps` table; image required) and Lemmy (`routes/lemmy.js`, no OAuth/app passwords: a bot account's username +
+password kept in `access_token`, one community per connected account in `metadata`, per-post `lemmy_options` title/url/nsfw,
+fresh login on every publish and API v3 then v4 probing) need no developer app; LinkedIn is still `unlisted` in the registry, i.e. off by
 default, and was switched on in prod from Admin → Platforms once its developer app existed; built but `unlisted` and
 not offered anywhere yet: X under the id `x` (`lib/platforms/x.js` + `routes/x.js`, OAuth 2.0 PKCE, text +
 up to 4 images; unlisted until there's an X app on a paid API plan, since X charges for posting). The old `twitter`
@@ -118,7 +121,7 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      under the ~1MB blob limit with sharp); a card that can't be built never fails
                      the post. An adapter can
                      also export `fetchMetrics(post) -> {views, likes, comments, shares}` (any field
-                     null if that platform doesn't report it) — optional, only mastodon/bluesky/
+                     null if that platform doesn't report it) — optional, only mastodon/bluesky/pixelfed/lemmy/
                      facebook/instagram/youtube have one; telegram/tiktok/pinterest/linkedin
                      don't (no metrics API available via the scopes Postcaster already requests),
                      and threads' is parked as fetchInsights() because Meta refused

@@ -253,6 +253,64 @@ function MastodonConnect() {
   );
 }
 
+function PixelfedConnect() {
+  const [instance, setInstance] = useState('');
+  // Same as Mastodon: navigate from script, since the CSP's form-action blocks a redirecting GET form.
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const value = instance.trim();
+    if (value) window.location.href = `/api/pixelfed/connect?instance=${encodeURIComponent(value)}`;
+  };
+  return (
+    <ConnectCard id="connect-pixelfed" platform="pixelfed" title="Pixelfed">
+      <Hint>Enter your Pixelfed server to connect via OAuth. Pixelfed posts need at least one image.</Hint>
+      <form className="grid gap-2 sm:flex" onSubmit={submit}>
+        <Input aria-label="Pixelfed server" placeholder="pixelfed.social" required value={instance} onChange={(e) => setInstance(e.target.value)} />
+        <Button type="submit">Connect Pixelfed</Button>
+      </form>
+    </ConnectCard>
+  );
+}
+
+function LemmyConnect() {
+  const [instance, setInstance] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [community, setCommunity] = useState('');
+  const connect = useConnect<{ instance: string; username: string; password: string; community: string }>(
+    '/api/lemmy/connect',
+    'Lemmy community connected.',
+    () => {
+      setInstance('');
+      setUsername('');
+      setPassword('');
+      setCommunity('');
+    }
+  );
+  return (
+    <ConnectCard id="connect-lemmy" platform="lemmy" title="Lemmy">
+      <Hint>
+        Lemmy has no app passwords, so use a dedicated account without 2FA. Each connection posts to one community; connect again for another.
+      </Hint>
+      <form
+        className="grid gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          connect.mutate({ instance: instance.trim(), username: username.trim(), password, community: community.trim() });
+        }}
+      >
+        <Input aria-label="Lemmy instance" placeholder="lemmy.world" required value={instance} onChange={(e) => setInstance(e.target.value)} autoCapitalize="none" />
+        <Input aria-label="Username" placeholder="Username or email" required value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="off" />
+        <Input aria-label="Password" type="password" placeholder="Password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
+        <Input aria-label="Community" placeholder="technology or technology@lemmy.ml" required value={community} onChange={(e) => setCommunity(e.target.value)} autoCapitalize="none" />
+        <Button type="submit" className="sm:justify-self-start" disabled={connect.isPending}>
+          {connect.isPending ? 'Connecting…' : 'Connect Lemmy'}
+        </Button>
+      </form>
+    </ConnectCard>
+  );
+}
+
 function TelegramConnect() {
   const [token, setToken] = useState('');
   const [chat, setChat] = useState('');
@@ -382,6 +440,8 @@ function ConnectOptionsSection({ options }: { options: ConnectOptions }) {
         )}
         {isOn('telegram') && <TelegramConnect />}
         {isOn('bluesky') && <BlueskyConnect />}
+        {isOn('pixelfed') && <PixelfedConnect />}
+        {isOn('lemmy') && <LemmyConnect />}
         {oauth.map((p) => (
           <ConnectCard key={p.id} id={`connect-${p.id}`} platform={p.id} title={p.label}>
             {p.hint && <Hint>{p.hint}</Hint>}

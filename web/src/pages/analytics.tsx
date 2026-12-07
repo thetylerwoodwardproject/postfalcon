@@ -428,7 +428,7 @@ export default function AnalyticsPage() {
           <p className="text-xs text-muted-foreground">
             {data.metricsUpdatedAt && `Last refreshed ${relativeTime(data.metricsUpdatedAt)}. `}
             Metrics are pulled from each connected account's API every few hours. A dash means the platform doesn't report that number: Bluesky,
-            Facebook, Instagram and Mastodon report likes and comments; YouTube and Threads also report views; Telegram and TikTok don't expose
+            Facebook, Instagram, Mastodon, Pixelfed and Lemmy report likes and comments; YouTube and Threads also report views; Telegram and TikTok don't expose
             post metrics through their APIs yet.
           </p>
         </div>
