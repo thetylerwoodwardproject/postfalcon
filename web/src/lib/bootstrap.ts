@@ -17,6 +17,8 @@ export type Bootstrap = {
   logoUrl: string | null;
   domain: string | null;
   emailEnabled: boolean;
+  /** An Anthropic key is set, so the composer shows the AI Assist panel. */
+  aiEnabled: boolean;
   /** Team timezone (IANA), which posting-schedule times are read in. */
   timezone: string;
 };

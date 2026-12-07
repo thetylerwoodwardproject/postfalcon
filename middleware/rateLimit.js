@@ -32,3 +32,15 @@ export const linkPreviewLimiter = rateLimit({
   keyGenerator: (req) => String(req.user.id),
   skip: () => process.env.NODE_ENV === 'test',
 });
+
+// The composer's AI assist (POST /api/ai/assist): every call spends the server's Anthropic
+// credit, so it gets a tight per-user budget.
+export const aiAssistLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'too_many_requests' },
+  keyGenerator: (req) => String(req.user.id),
+  skip: () => process.env.NODE_ENV === 'test',
+});
