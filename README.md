@@ -235,6 +235,11 @@ Everything below is done from the app, in the **Admin** section of the sidebar.
    it needs. A platform only appears to users once its keys are set.
 4. **Admin → Settings**: the site's name and logo, and whether `/` shows the public landing
    page or goes straight to log in. Log in is the default for a self-hosted server.
+   Also here: the **AI assistant** (optional). Paste an Anthropic API key (or set
+   `ANTHROPIC_API_KEY` in `.env`) and the composer gets an Assist button that writes, rewrites and
+   polishes posts in your team's voice, set under **Settings → Brand voice**. Every use is billed
+   to that key. Its writing rules come from [blader/humanizer](https://github.com/blader/humanizer)
+   (MIT, bundled in `lib/humanizer.md`).
 5. **Email** (optional, recommended): fill in `SMTP_*` in `.env` so verification and
    password-reset emails are actually sent. Any SMTP provider works.
    Then use **Send test email** on Overview to check it works.

@@ -19,6 +19,7 @@ import { NativeSelect } from '@/components/ui/native-select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 import { Hint } from '@/components/composer/fields';
+import { AiAssist } from '@/components/composer/ai-assist';
 import {
   MAX_MEDIA,
   MediaEditor,
@@ -552,6 +553,7 @@ export function Composer({
                     ? `${content.length} characters`
                     : `${remaining < 0 ? `${-remaining} characters over` : `${remaining} characters left`}${limitPlatforms.size > 1 ? ` on ${platformName(tightest!.platform)}` : ''}`}
                 </p>
+                <AiAssist content={content} setContent={setContent} accountIds={picked.map((a) => a.id)} limit={limit} disabled={!!busy} />
               </Section>
 
               <Section title="Media">

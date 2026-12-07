@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { setupChecks, schedulerStatus, publishingHealth, storageStatus } from '../lib/adminStatus.js';
 import { logProductEvent } from '../lib/activityLog.js';
+import { AiError, aiKey, envKey, testKey } from '../lib/ai.js';
 import {
   PLATFORMS,
   PLATFORM_IDS,
@@ -84,6 +85,8 @@ const settingsSchema = z
     site_name: z.string().trim().min(1).max(40).nullable().optional(),
     public_site: z.enum(['on', 'off', 'default']).optional(),
     alert_emails: z.enum(['on', 'off']).optional(),
+    // The Anthropic key for the AI assistant (lib/ai.js); null removes it. Never sent back.
+    ai_api_key: z.string().trim().min(20).max(300).nullable().optional(),
     // IANA name, or null for back to UTC.
     timezone: z.string().trim().max(64).refine(isValidTimeZone, { message: 'not a timezone' }).nullable().optional(),
   })
@@ -414,6 +417,9 @@ async function settingsResponse() {
     publicSiteDefault: false,
     publicSiteSaved,
     alertEmails: stored.alert_emails !== 'off',
+    // Only whether a key exists, never the key.
+    aiKeySet: Boolean(await aiKey(stored)),
+    aiKeyFromEnv: Boolean(envKey()),
   };
 }
 
@@ -436,10 +442,30 @@ router.post(
     if (req.body.timezone === null) await clearInstanceSetting('timezone');
     else if (req.body.timezone !== undefined) await saveInstanceSetting('timezone', req.body.timezone, req.user.id);
     if (req.body.alert_emails !== undefined) await saveInstanceSetting('alert_emails', req.body.alert_emails, req.user.id);
-    await logProductEvent(req.user.id, 'instance_settings_changed', req.body).catch((err) =>
+    if (req.body.ai_api_key === null) await clearInstanceSetting('ai_api_key');
+    else if (req.body.ai_api_key !== undefined) await saveInstanceSetting('ai_api_key', req.body.ai_api_key, req.user.id);
+    const { ai_api_key: aiKeyChange, ...loggable } = req.body;
+    await logProductEvent(req.user.id, 'instance_settings_changed', aiKeyChange === undefined ? loggable : { ...loggable, ai_api_key: aiKeyChange === null ? 'removed' : 'set' }).catch((err) =>
       req.log.error({ err }, 'failed to record product event')
     );
     res.json(await settingsResponse());
+  })
+);
+
+// Admin -> Settings -> AI assistant "Test key": one tiny call with the key in use (or a pasted one).
+router.post(
+  '/ai/test',
+  validate(z.object({ key: z.string().trim().min(20).max(300).optional() })),
+  asyncHandler(async (req, res) => {
+    const key = req.body.key || (await aiKey());
+    if (!key) return res.status(400).json({ error: 'no_key', message: 'No key to test.' });
+    try {
+      await testKey(key);
+      res.json({ ok: true });
+    } catch (err) {
+      if (!(err instanceof AiError)) throw err;
+      res.status(400).json({ error: err.code, message: err.message });
+    }
   })
 );
 

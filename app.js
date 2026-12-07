@@ -52,6 +52,7 @@ import webhooksRouter from './routes/webhooks.js';
 import { requireAuth, requireAdmin, requireRole, writesNeed } from './middleware/auth.js';
 import { webAppAssets } from './lib/webApp.js';
 import appRouter from './routes/app.js';
+import aiRouter from './routes/ai.js';
 import { apiLimiter } from './middleware/rateLimit.js';
 
 dotenv.config();
@@ -297,6 +298,7 @@ app.use('/api/pixelfed', requireAuth, platformGate('pixelfed'), connectNeedsMana
 app.use('/api/lemmy', requireAuth, platformGate('lemmy'), connectNeedsManager, lemmyRouter);
 app.use('/api/onboarding', requireAuth, onboardingRouter);
 app.use('/api/app', requireAuth, appRouter);
+app.use('/api/ai', requireAuth, aiRouter);
 app.use('/api/oauth', oauthSessionRouter);
 app.use('/api/v1/social-accounts', requireAuth, apiLimiter, writesNeed('manager'), socialAccountsRouter);
 app.use('/api/v1/posts', requireAuth, apiLimiter, writesNeed('editor'), postsRouter);

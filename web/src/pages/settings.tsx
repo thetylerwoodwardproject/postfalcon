@@ -8,6 +8,7 @@ import { formatDate, formatDateTime } from '@/lib/utils';
 import { AppShell } from '@/components/app-shell';
 import { AppearanceCard } from '@/components/appearance-card';
 import { useConfirm } from '@/components/confirm';
+import { BrandVoiceCard } from '@/components/brand-voice-card';
 import { CopyField } from '@/components/copy-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -388,6 +389,7 @@ export default function SettingsPage() {
           <AccountCard boot={boot} />
           <AppearanceCard />
           <ApiAccessCard />
+          <BrandVoiceCard canEdit={canManage} />
           {canManage && <WebhooksCard />}
           <PasswordCard boot={boot} />
           <DeleteAccountCard boot={boot} />

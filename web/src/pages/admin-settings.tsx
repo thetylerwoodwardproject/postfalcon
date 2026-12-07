@@ -26,6 +26,8 @@ type InstanceSettings = {
   timezone: string;
   timezoneSaved: boolean;
   timezoneDefault: string;
+  aiKeySet: boolean;
+  aiKeyFromEnv: boolean;
 };
 
 const KEY = ['admin', 'settings'];
@@ -40,6 +42,7 @@ export default function AdminSettingsPage() {
   const [publicSite, setPublicSite] = useState('default');
   const [alertEmails, setAlertEmails] = useState('on');
   const [timezone, setTimezone] = useState('');
+  const [aiKey, setAiKey] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
 
@@ -62,6 +65,12 @@ export default function AdminSettingsPage() {
     mutationFn: ({ payload }: { payload: Record<string, unknown>; message: string }) =>
       api<InstanceSettings>('/api/admin/settings', { method: 'POST', json: payload }),
     onSuccess: (settings, { message }) => applied(settings, message),
+    onError: (err) => toast.error(errorMessage(err)),
+  });
+
+  const testKey = useMutation({
+    mutationFn: () => api<{ ok: boolean }>('/api/admin/ai/test', { method: 'POST', json: aiKey.trim() ? { key: aiKey.trim() } : {} }),
+    onSuccess: () => toast.success('The key works.'),
     onError: (err) => toast.error(errorMessage(err)),
   });
 
@@ -266,6 +275,59 @@ export default function AdminSettingsPage() {
                 </Button>
               </FilterBar>
               <p className="mt-3 text-sm text-muted-foreground">Currently {data.timezone}.</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>AI assistant</CardTitle>
+              <CardDescription>
+                Turns on the Assist button in the composer (write, rewrite, polish) using your own Anthropic API key, from console.anthropic.com. Every
+                use is billed to that key. The key is never shown again after saving. The team's voice is set under Settings → Brand voice.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FilterBar
+                onSubmit={() => {
+                  const k = aiKey.trim();
+                  if (k) save.mutate({ payload: { ai_api_key: k }, message: 'AI key saved.' }, { onSuccess: () => setAiKey('') });
+                }}
+              >
+                <Field wide>
+                  <Label htmlFor="ai-key">Anthropic API key</Label>
+                  <Input
+                    id="ai-key"
+                    type="password"
+                    autoComplete="off"
+                    placeholder={data.aiKeySet ? '•••••••• (saved)' : 'sk-ant-…'}
+                    value={aiKey}
+                    disabled={data.aiKeyFromEnv}
+                    onChange={(e) => setAiKey(e.target.value)}
+                  />
+                </Field>
+                <Button type="submit" disabled={save.isPending || !aiKey.trim() || data.aiKeyFromEnv}>
+                  Save key
+                </Button>
+                <Button type="button" variant="outline" disabled={!data.aiKeySet && !aiKey.trim()} onClick={() => testKey.mutate()}>
+                  {testKey.isPending ? 'Testing…' : 'Test key'}
+                </Button>
+                {data.aiKeySet && !data.aiKeyFromEnv && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      if (await confirm('The Assist button disappears for everyone until a new key is added.', { title: 'Remove the AI key?', confirmText: 'Remove', destructive: true })) {
+                        save.mutate({ payload: { ai_api_key: null }, message: 'AI key removed.' });
+                      }
+                    }}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </FilterBar>
+              <p className="mt-3 text-sm text-muted-foreground">
+                {data.aiKeyFromEnv ? 'On, using ANTHROPIC_API_KEY from the server’s .env.' : data.aiKeySet ? 'On, using the saved key.' : 'Off. No key yet.'}
+              </p>
             </CardContent>
           </Card>
 

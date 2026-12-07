@@ -4,6 +4,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.js';
 import { connectablePlatforms, PLATFORM_IDS, isPlatformOffered } from '../lib/platforms.js';
 import { smtpConfigured } from '../lib/config.js';
+import { aiEnabled } from '../lib/ai.js';
 import { z } from 'zod';
 import { validate } from '../middleware/validate.js';
 import { linkPreviewLimiter } from '../middleware/rateLimit.js';
@@ -51,6 +52,8 @@ router.get(
       // Shown under the site name in the sidebar, like a shadcn team switcher's subtitle.
       domain: hostOf(process.env.BASE_URL),
       emailEnabled: smtpConfigured(),
+      // The composer's Assist button shows only when an Anthropic key is set (lib/ai.js).
+      aiEnabled: await aiEnabled(),
     });
   })
 );

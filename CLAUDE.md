@@ -236,6 +236,17 @@ public/style.css     The EJS pages' stylesheet, CSS custom properties for themin
                      Only the public/auth pages use it (the old in-app rules were pruned after the React
                      cutover); the React app's styles live in web/src/index.css.
 web/                 The React app for every logged-in page — see "React front end" below
+lib/ai.js            The composer's AI assistant (Assist button): write/rewrite/polish/shorten/expand a caption with the Claude
+                     Messages API over raw fetch (model `claude-sonnet-5-5`, `AI_MODEL` overrides). Key: `ANTHROPIC_API_KEY`
+                     in .env, else `instance_settings.ai_api_key` pasted in Admin -> Settings (write-only: the API only ever
+                     returns aiKeySet/aiKeyFromEnv; the bootstrap's `aiEnabled` shows/hides the button). The system prompt is
+                     built from output rules, lib/humanizer.md (blader/humanizer SKILL.md, MIT, licence comment kept at the top;
+                     sent as a cached block, skippable per request), the team's `brand_voice` and per-channel `ai_channel_notes`
+                     (instance_settings, edited by managers on Settings -> Brand voice via GET/PUT /api/ai/voice). The post text
+                     travels in the user turn as material to edit, never as instructions. POST /api/ai/assist is editor+,
+                     rate-limited per user (`aiAssistLimiter`); post text is never logged (only an `ai_assist` product event
+                     with the mode). UI: web/src/components/composer/ai-assist.tsx (suggestion first, "Use it" replaces the
+                     caption). No MCP tool on purpose: an MCP client is already an LLM. Tests: tests/ai.test.js.
 lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 9 MCP tools
                      (list_accounts/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
                      remove_post_media/get_analytics_summary) are defined, each a thin call against
