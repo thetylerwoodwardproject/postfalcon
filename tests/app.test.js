@@ -127,6 +127,17 @@ describe('GET /api/app/link-preview', () => {
   });
 });
 
+describe('link preview text', () => {
+  it('cleans up text a site escaped twice', () => {
+    const card = parseLinkPreview(
+      `<head><meta property="og:title" content="Radio &amp;#39;s tower"><meta property="og:description" content="most stations&amp;#39; audio"></head>`,
+      'https://example.com/a'
+    );
+    expect(card.title).toBe("Radio 's tower");
+    expect(card.description).toBe("most stations' audio");
+  });
+});
+
 describe('GET /api/app/connect-options', () => {
   it("lists the platforms this server offers", async () => {
     const client = await signupAndLogin('connect-options@example.com');

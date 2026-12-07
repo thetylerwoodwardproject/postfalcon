@@ -22,7 +22,7 @@ async function loginNewUser() {
 }
 
 // requireTotp: the account has 2FA, so the login only works with the right code ('123456').
-function mockLemmy({ loginOk = true, communityFound = true, requireTotp = false } = {}) {
+function mockLemmy({ loginOk = true, communityFound = true, requireTotp = false, avatar = null, icon = null } = {}) {
   return vi.fn(async (url, options) => {
     const u = String(url);
     if (u.endsWith('/api/v3/user/login')) {
@@ -36,11 +36,11 @@ function mockLemmy({ loginOk = true, communityFound = true, requireTotp = false 
     }
     if (u.includes('/api/v3/community?name=')) {
       return communityFound
-        ? jsonResponse({ community_view: { community: { id: 77 } } })
+        ? jsonResponse({ community_view: { community: { id: 77, ...(icon ? { icon } : {}) } } })
         : jsonResponse({ error: 'couldnt_find_community' }, 400);
     }
     if (u.endsWith('/api/v3/site')) {
-      return jsonResponse({ my_user: { local_user_view: { person: { id: 9 } } } });
+      return jsonResponse({ my_user: { local_user_view: { person: { id: 9, ...(avatar ? { avatar } : {}) } } } });
     }
     throw new Error(`unexpected fetch: ${u}`);
   });
@@ -75,6 +75,19 @@ describe('lemmy connect', () => {
     expect(rows[0].access_token).toBe('jwt-1');
     expect(JSON.stringify(rows[0])).not.toContain('hunter2');
     expect(rows[0].metadata).toMatchObject({ auth: 'jwt', api_version: 'v3' });
+  });
+
+  it('saves the person\'s avatar, else the community icon, and skips a non-http one', async () => {
+    const client = await loginNewUser();
+    vi.stubGlobal('fetch', mockLemmy({ avatar: 'https://img.example/me.png', icon: 'https://img.example/c.png' }));
+    let res = await client.post('/api/lemmy/connect').send(body);
+    let { rows } = await pool.query('SELECT avatar_url FROM social_accounts WHERE id = $1', [res.body.id]);
+    expect(rows[0].avatar_url).toBe('https://img.example/me.png');
+
+    vi.stubGlobal('fetch', mockLemmy({ icon: 'https://img.example/c.png' }));
+    res = await client.post('/api/lemmy/connect').send({ ...body, username: 'other' });
+    ({ rows } = await pool.query('SELECT avatar_url FROM social_accounts WHERE id = $1', [res.body.id]));
+    expect(rows[0].avatar_url).toBe('https://img.example/c.png');
   });
 
   it('asks Lemmy for a login that does not lapse after a week', async () => {

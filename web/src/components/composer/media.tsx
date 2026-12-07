@@ -145,7 +145,7 @@ function Tile({
               <span className="w-full truncate">{item.kind === 'link' ? new URL(item.url).hostname : 'No preview'}</span>
             </div>
           ) : video ? (
-            <video src={url} muted playsInline preload="metadata" className="pointer-events-none size-full object-cover" onError={() => setBroken(true)} />
+            <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="pointer-events-none size-full object-cover" onError={() => setBroken(true)} />
           ) : (
             <img src={url} alt="" draggable={false} className="pointer-events-none size-full object-cover" onError={() => setBroken(true)} />
           )}
@@ -181,7 +181,7 @@ function Tile({
           <XIcon />
         </Button>
       </div>
-      <Input aria-label={`Alt text for ${name.toLowerCase()}`} placeholder={video ? 'Description (optional)' : 'Alt text'} value={item.altText} onChange={(e) => onAlt(e.target.value)} />
+      <Input aria-label={`Alt text for ${name.toLowerCase()}`} placeholder={video ? 'Description' : 'Alt text'} value={item.altText} onChange={(e) => onAlt(e.target.value)} />
       {noAlt && (
         <p className="flex items-center gap-1 text-xs text-warning">
           <TriangleAlertIcon className="size-3.5 shrink-0" /> No alt text

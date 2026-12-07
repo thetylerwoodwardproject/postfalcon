@@ -245,3 +245,19 @@
 }
 .fc-event.cal-slot:hover { background: var(--accent); color: var(--foreground); }
 [data-theme='dark'] .fc-event.cal-slot { border-color: var(--muted-foreground); opacity: 0.7; }
+
+/* iOS Safari gives date and time inputs an intrinsic width and extra height that spill out of a
+   grid column and sit on top of their neighbour. Let them shrink to the column like text fields. */
+input[type='date'],
+input[type='time'],
+input[type='datetime-local'] {
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}
