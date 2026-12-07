@@ -42,7 +42,7 @@ export function PostingSchedule({ account }: { account: SocialAccount }) {
     <div className="grid gap-2">
       <button
         type="button"
-        className="w-fit text-left text-xs text-muted-foreground hover:text-foreground"
+        className="-my-2 w-fit py-2 text-left text-xs text-muted-foreground hover:text-foreground"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
