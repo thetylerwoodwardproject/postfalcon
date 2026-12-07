@@ -677,7 +677,7 @@ export default function DashboardPage() {
         <PlatformBadge platform={post.platform} size="size-4" glyph="size-2.5" />
         {arg.timeText && <span className="hidden shrink-0 font-normal opacity-80 sm:inline">{arg.timeText}</span>}
         <span className="min-w-0 truncate">{arg.event.title}</span>
-        {post.repeat_interval && <RepeatIcon className="size-3 shrink-0 opacity-80" aria-label={`Repeats ${post.repeat_interval}`} />}
+        {post.repeat_interval && <RepeatIcon className="hidden size-3 shrink-0 opacity-80 sm:block" aria-label={`Repeats ${post.repeat_interval}`} />}
         {post.status === 'posted' && <CheckIcon className="size-3.5 shrink-0" aria-label="Posted" />}
         {post.status === 'posting' && <Loader2Icon className="size-3.5 shrink-0 animate-spin" aria-label="Publishing now" />}
         {post.status === 'failed' && canEdit && (
