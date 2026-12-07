@@ -11,6 +11,7 @@ import { cleanupOldActivityLogs, logProductEvent } from './lib/activityLog.js';
 import { logger } from './lib/logger.js';
 import { getAdapter, PLATFORM_IDS, PLATFORMS, isPlatformPaused } from './lib/platforms.js';
 import { refreshAvatars } from './lib/avatars.js';
+import { refreshDueFeeds } from './lib/feeds.js';
 
 export { refreshAvatars };
 import { deliverWebhooks } from './lib/webhooks.js';
@@ -326,6 +327,16 @@ export function startScheduler() {
       .catch((err) => logger.error({ err }, 'stored platform data refresh error'));
   });
 
+  // RSS/Atom feeds (lib/feeds.js): each feed is checked on its own interval; this just picks up
+  // the ones that are due, and runs their auto-share rules on whatever is new.
+  cron.schedule('*/5 * * * *', () => {
+    refreshDueFeeds()
+      .then((result) => {
+        if (result.added > 0 || result.failed > 0) logger.info(result, 'feed refresh');
+      })
+      .catch((err) => logger.error({ err }, 'feed refresh error'));
+  });
+
   cron.schedule('45 4 * * *', () => {
     refreshAvatars()
       .then((result) => {
@@ -357,6 +368,6 @@ export function startScheduler() {
   });
 
   logger.info(
-    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, avatar refresh, admin alerts and backups run on their own schedules.'
+    'Scheduler started (runs every minute); media cleanup, activity log cleanup, post metrics refresh, stored platform data refresh, avatar refresh, feed refresh, admin alerts and backups run on their own schedules.'
   );
 }

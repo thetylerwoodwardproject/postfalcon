@@ -190,6 +190,30 @@ lib/                 passport strategy, mailer (real SMTP via nodemailer, falls 
                      blurred copy of itself and converts to JPEG, via `sharp` — the Instagram adapter
                      publishes that temporary copy instead of the original and deletes it afterwards),
                      webhooks.js (deliverWebhooks() — HMAC-signed outbound POST, fire-and-forget)
+lib/feeds.js         RSS / Atom / RDF / JSON Feed reader (migration 037: `feeds`, `feed_items`, `feed_rules`, and
+                     `posts.feed_item_id`/`feed_rule_id`). `discoverFeed()` takes a feed or a site's home page (follows
+                     <link rel=alternate>, then common paths like /feed), every fetch goes through remoteMedia's `guardedGet`
+                     (private addresses refused, redirects re-checked, gzip, 5MB cap). `parseFeed()` uses fast-xml-parser and
+                     yields title, plain-text summary (<=400 chars), thumbnail (media:thumbnail/content, enclosure image,
+                     itunes:image, else the first <img>; plain http is upgraded to https since the CSP only loads https
+                     images), author, categories, podcast audio. The site's favicon is downloaded once, re-encoded to a 64px
+                     PNG by sharp and kept with the media (`feeds.favicon` = media name, served at /uploads/<name>);
+                     thumbnails are hotlinked with referrerpolicy=no-referrer. `refreshDueFeeds()` runs every 5 min from
+                     scheduler.js: each feed has `check_every_minutes` (15 min to a week, default 60), conditional GET
+                     (etag/last-modified), back-off after errors (interval x2^errors, capped at 24x), newest 300 items kept
+                     per feed (items with posts are never pruned). Auto-share: `feed_rules` (per feed; keywords match title/
+                     summary/author/categories case-insensitively, empty = every item, plus exclude words; channels; action
+                     draft|queue|now; text template with {title} {url} {summary} {author} {site} {tags}, shortened to 280
+                     chars) run only on items that are NEW in a fetch and published within 3 days, so a feed's back
+                     catalogue (the first fetch) is never auto-shared; max 5 per rule per run; accounts that need reconnecting
+                     are skipped; `queue` takes the channel's next free slot under the same advisory lock as the composer and
+                     falls back to a draft with no schedule. routes/feeds.js is mounted at /api/feeds (session or Bearer, not
+                     /api/v1): reads for everyone, feeds/refresh need an editor (`writesNeed('editor')`), rules need a manager
+                     (they publish on their own). Sharing by hand is the composer: web/src/pages/feeds.tsx opens it with
+                     `prefillContent` and `feedItemId` (`POST /api/v1/posts` accepts `feed_item_id`, recorded on the post so the
+                     article shows "Shared"). React page: `/feeds` (all articles) and `/feeds?feed=ID` (one feed: header,
+                     auto-share rules, articles); ids from these routes are numbers (BIGSERIAL strings converted in the
+                     presenters). No MCP tool yet. Tests: tests/feeds.test.js (a local http server with MEDIA_URL_ALLOW_PRIVATE).
 routes/metaCallbacks.js  Meta's server-to-server Threads callbacks (uninstall, data deletion) at
                      /api/meta/*: signed_request verified by HMAC with THREADS_CLIENT_SECRET, mounted
                      ahead of csrfProtection with express.urlencoded, no session auth.

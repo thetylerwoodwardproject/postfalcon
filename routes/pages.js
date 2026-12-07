@@ -86,7 +86,7 @@ router.get('/pricing', (req, res) => res.redirect(301, req.isAuthenticated() ? '
 
 // The logged-in app is the React front end (web/, served by lib/webApp.js): the same page for
 // every path below, which then draws the right screen.
-for (const page of ['/dashboard', '/analytics', '/accounts', '/settings']) {
+for (const page of ['/dashboard', '/feeds', '/analytics', '/accounts', '/settings']) {
   router.get(page, requirePageAuth, serveWebApp);
 }
 
