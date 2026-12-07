@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { blueskyPublishProblem } from './bluesky';
 import { usePostingSlots, nextFreeByAccount } from '@/lib/slots';
 import { toast } from 'sonner';
 import { XIcon } from 'lucide-react';
@@ -180,7 +181,11 @@ export function Composer({
   const problem =
     tiktokPublishProblem(tiktokState, publishing) ||
     youtubePublishProblem(youtube, { shown: youtubeShown, publishing, hasVideo }) ||
-    lemmyPublishProblem(lemmy, { shown: lemmyShown, publishing, content });
+    lemmyPublishProblem(lemmy, { shown: lemmyShown, publishing, content }) ||
+    blueskyPublishProblem(
+      items.map((m) => ({ video: isVideo(m), bytes: m.kind === 'file' ? m.file.size : null, seconds: m.kind === 'file' ? m.duration : null })),
+      picked.some((a) => a.platform === 'bluesky')
+    );
 
   const scheduledLocal = mode === 'schedule' && date && time ? `${date}T${time}` : '';
   const summary = mode === 'schedule' ? scheduleSummary(date, time) : null;

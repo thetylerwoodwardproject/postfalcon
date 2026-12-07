@@ -1489,21 +1489,111 @@ describe('scheduler', () => {
     });
   });
 
-  it('fails a Bluesky post that has a video attached', async () => {
-    const userId = await createUser('bs-video@example.com');
-    const account = await pool.query(
-      `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
-       VALUES ($1, 'bluesky', '@alice.bsky.social', 'did:plc:abc123', 'abcd-efgh-ijkl-mnop') RETURNING id`,
-      [userId]
-    );
-    const postId = await createScheduledPost(userId, account.rows[0].id, 'video post');
-    await createPostMedia(postId, { url: 'http://example.test/uploads/clip.mp4', mediaType: 'video' });
+  describe('Bluesky video', () => {
+    async function videoPost(email, files) {
+      const userId = await createUser(email);
+      const account = await pool.query(
+        `INSERT INTO social_accounts (user_id, platform, display_name, external_account_id, access_token)
+         VALUES ($1, 'bluesky', '@alice.bsky.social', $2, 'abcd-efgh-ijkl-mnop') RETURNING id`,
+        [userId, `did:plc:${crypto.randomUUID()}`]
+      );
+      const postId = await createScheduledPost(userId, account.rows[0].id, 'video post');
+      const names = [];
+      for (const f of files) {
+        const filename = `test-${crypto.randomUUID()}.${f.ext}`;
+        await fs.writeFile(path.join(uploadDir, filename), 'fake-bytes');
+        names.push(filename);
+        await createPostMedia(postId, { url: `${process.env.BASE_URL}/uploads/${filename}`, mediaType: f.type, altText: f.alt });
+      }
+      return { postId, names };
+    }
+    const cleanup = (names) => Promise.all(names.map((n) => fs.unlink(path.join(uploadDir, n)).catch(() => {})));
 
-    await processDuePosts();
+    function stubVideo({ finalState = 'JOB_STATE_COMPLETED', captured = {} } = {}) {
+      const blob = { $type: 'blob', ref: { $link: 'bafyvid' }, mimeType: 'video/mp4', size: 10 };
+      let polls = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url, options) => {
+          const u = new URL(String(url));
+          if (u.pathname === '/xrpc/com.atproto.server.createSession') {
+            return jsonResponse({
+              did: 'did:plc:abc123',
+              accessJwt: 'jwt-1',
+              didDoc: { service: [{ id: '#atproto_pds', serviceEndpoint: 'https://morel.us-east.host.bsky.network' }] },
+            });
+          }
+          if (u.pathname === '/xrpc/com.atproto.server.getServiceAuth') {
+            captured.aud = u.searchParams.get('aud');
+            captured.lxm = u.searchParams.get('lxm');
+            return jsonResponse({ token: 'svc-token' });
+          }
+          if (u.pathname === '/xrpc/app.bsky.video.uploadVideo') {
+            expect(options.headers.Authorization).toBe('Bearer svc-token');
+            expect(u.searchParams.get('did')).toBe('did:plc:abc123');
+            return jsonResponse({ jobStatus: { jobId: 'job1', state: 'JOB_STATE_CREATED' } });
+          }
+          if (u.pathname === '/xrpc/app.bsky.video.getJobStatus') {
+            polls++;
+            return jsonResponse({
+              jobStatus:
+                polls < 2
+                  ? { jobId: 'job1', state: 'JOB_STATE_RUNNING' }
+                  : { jobId: 'job1', state: finalState, blob, error: 'bad codec' },
+            });
+          }
+          if (u.pathname === '/xrpc/com.atproto.repo.createRecord') {
+            captured.record = JSON.parse(options.body).record;
+            return jsonResponse({ uri: 'at://did:plc:abc123/app.bsky.feed.post/vid', cid: 'c' });
+          }
+          throw new Error(`unexpected fetch: ${u}`);
+        })
+      );
+      return captured;
+    }
 
-    const { rows } = await pool.query('SELECT * FROM posts WHERE id = $1', [postId]);
-    expect(rows[0].status).toBe('failed');
-    expect(rows[0].error_message).toMatch(/video posting is not supported/);
+    it('uploads the video to the video service, waits for it and posts it', async () => {
+      const { postId, names } = await videoPost('bs-video@example.com', [{ ext: 'mp4', type: 'video', alt: 'a clip' }]);
+      const captured = stubVideo();
+
+      await processDuePosts();
+
+      const { rows } = await pool.query('SELECT status, platform_post_id FROM posts WHERE id = $1', [postId]);
+      expect(rows[0].status).toBe('posted');
+      expect(rows[0].platform_post_id).toBe('at://did:plc:abc123/app.bsky.feed.post/vid');
+      expect(captured.aud).toBe('did:web:morel.us-east.host.bsky.network');
+      expect(captured.lxm).toBe('com.atproto.repo.uploadBlob');
+      expect(captured.record.embed.$type).toBe('app.bsky.embed.video');
+      expect(captured.record.embed.video.ref.$link).toBe('bafyvid');
+      expect(captured.record.embed.alt).toBe('a clip');
+      await cleanup(names);
+    });
+
+    it('fails the post when Bluesky cannot process the video', async () => {
+      const { postId, names } = await videoPost('bs-video-fail@example.com', [{ ext: 'mp4', type: 'video' }]);
+      stubVideo({ finalState: 'JOB_STATE_FAILED' });
+
+      await processDuePosts();
+
+      const { rows } = await pool.query('SELECT status, error_message FROM posts WHERE id = $1', [postId]);
+      expect(rows[0].status).toBe('failed');
+      expect(rows[0].error_message).toMatch(/couldn't process the video: bad codec/);
+      await cleanup(names);
+    });
+
+    it('refuses a video mixed with an image, and two videos', async () => {
+      const mixed = await videoPost('bs-video-mix@example.com', [{ ext: 'mp4', type: 'video' }, { ext: 'jpg', type: 'image' }]);
+      const two = await videoPost('bs-video-two@example.com', [{ ext: 'mp4', type: 'video' }, { ext: 'mp4', type: 'video' }]);
+      vi.stubGlobal('fetch', vi.fn());
+
+      await processDuePosts();
+
+      const a = await pool.query('SELECT error_message FROM posts WHERE id = $1', [mixed.postId]);
+      const b = await pool.query('SELECT error_message FROM posts WHERE id = $1', [two.postId]);
+      expect(a.rows[0].error_message).toMatch(/mix a video with images/);
+      expect(b.rows[0].error_message).toMatch(/one video per post/);
+      await cleanup([...mixed.names, ...two.names]);
+    });
   });
 
   it('publishes a due text-only Threads post and polls until complete', async () => {

@@ -121,7 +121,7 @@ lib/platforms.js     The platform registry — the ONE place a social platform i
                      text-only post's first link gets an app.bsky.embed.external card the adapter
                      builds from lib/linkPreview.js (linkPreview + linkPreviewImage, thumbnail shrunk
                      under the ~1MB blob limit with sharp); a card that can't be built never fails
-                     the post. An adapter can
+                     the post. Bluesky video (one per post, no images with it, 100MB, 3 min; `composer/bluesky.ts` checks the same) goes through video.bsky.app: a getServiceAuth token from the user's own PDS (host from the session's didDoc), uploadVideo, then a bounded getJobStatus poll, and posts an app.bsky.embed.video. An adapter can
                      also export `fetchMetrics(post) -> {views, likes, comments, shares}` (any field
                      null if that platform doesn't report it) — optional, only mastodon/bluesky/pixelfed/lemmy/
                      facebook/instagram/youtube have one; telegram/tiktok/pinterest/linkedin

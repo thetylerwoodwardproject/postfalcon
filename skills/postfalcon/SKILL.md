@@ -102,7 +102,7 @@ one post per account, each with its own `id` and `status`.
 | YouTube | a video. Optional `youtube_options`: `{"title": "...", "privacy_status": "public"\|"unlisted"\|"private", "made_for_kids": false}`. Defaults to private if not set |
 | TikTok | a video. `tiktok_options`: `{"privacy_level": "PUBLIC_TO_EVERYONE"\|"MUTUAL_FOLLOW_FRIENDS"\|"FOLLOWER_OF_CREATOR"\|"SELF_ONLY", "allow_comment": false, "allow_duet": false, "allow_stitch": false, "brand_organic": false, "brand_content": false}`. Ask the user for privacy and interactions; `brand_content` can't be private. Without options it posts privately with interactions off |
 | LinkedIn | text (posts to the user's personal profile) |
-| Bluesky | text up to 300 characters, optional images |
+| Bluesky | text up to 300 characters, optional images or one video (up to 100 MB, 3 minutes, not mixed with images) |
 | Threads | text up to 500 characters, optional images or video |
 | Pixelfed | at least one image (up to 10), text is the caption |
 | Lemmy | text. The title is `lemmy_options.title`, or the first line of the text. Optional `lemmy_options`: `{"title": "...", "url": "https://...", "nsfw": false}`. The first image becomes the post's picture. Each account posts to one community |
