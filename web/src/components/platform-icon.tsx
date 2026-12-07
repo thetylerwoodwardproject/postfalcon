@@ -15,6 +15,7 @@ import {
   faYoutube,
 } from '@fortawesome/free-brands-svg-icons';
 import { GlobeIcon } from 'lucide-react';
+import { PLATFORM_GLYPH_SVG } from '@/lib/platform-glyphs';
 import { cn } from '@/lib/utils';
 
 // Font Awesome's brand marks, drawn in the text colour at icon size, for places that sit beside
@@ -38,7 +39,22 @@ const ICONS: Record<string, IconDefinition> = {
 
 export function PlatformIcon({ platform, className }: { platform: string; className?: string }) {
   const def = ICONS[platform];
-  if (!def) return <GlobeIcon className={className} aria-hidden="true" />;
+  if (!def) {
+    // No Font Awesome mark (Pixelfed, Lemmy): use the brand mark the avatars already carry.
+    const glyph = PLATFORM_GLYPH_SVG[platform];
+    if (!glyph) return <GlobeIcon className={className} aria-hidden="true" />;
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        className={cn('size-4', className)}
+        aria-hidden="true"
+        focusable="false"
+        // A fixed, trusted constant (Simple Icons paths), not user content.
+        dangerouslySetInnerHTML={{ __html: glyph }}
+      />
+    );
+  }
   const [width, height, , , path] = def.icon;
   return (
     <svg viewBox={`0 0 ${width} ${height}`} fill="currentColor" className={cn('size-4', className)} aria-hidden="true" focusable="false">

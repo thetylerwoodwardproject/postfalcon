@@ -276,32 +276,42 @@ function LemmyConnect() {
   const [instance, setInstance] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [totp, setTotp] = useState('');
   const [community, setCommunity] = useState('');
-  const connect = useConnect<{ instance: string; username: string; password: string; community: string }>(
+  const connect = useConnect<{ instance: string; username: string; password: string; totp?: string; community: string }>(
     '/api/lemmy/connect',
     'Lemmy community connected.',
     () => {
       setInstance('');
       setUsername('');
       setPassword('');
+      setTotp('');
       setCommunity('');
     }
   );
   return (
     <ConnectCard id="connect-lemmy" platform="lemmy" title="Lemmy">
       <Hint>
-        Lemmy has no app passwords, so use a dedicated account without 2FA. Each connection posts to one community; connect again for another.
+        Lemmy has no app passwords, so you sign in once here. If the account has 2FA, add the current code. Only the session token is kept, never
+        your password or code, and you can revoke it in Lemmy's settings. Each connection posts to one community; connect again for another.
       </Hint>
       <form
         className="grid gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          connect.mutate({ instance: instance.trim(), username: username.trim(), password, community: community.trim() });
+          connect.mutate({
+            instance: instance.trim(),
+            username: username.trim(),
+            password,
+            ...(totp.trim() ? { totp: totp.trim() } : {}),
+            community: community.trim(),
+          });
         }}
       >
         <Input aria-label="Lemmy instance" placeholder="lemmy.world" required value={instance} onChange={(e) => setInstance(e.target.value)} autoCapitalize="none" />
         <Input aria-label="Username" placeholder="Username or email" required value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoComplete="off" />
         <Input aria-label="Password" type="password" placeholder="Password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="off" />
+        <Input aria-label="2FA code" placeholder="2FA code (only if the account has 2FA)" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={totp} onChange={(e) => setTotp(e.target.value)} />
         <Input aria-label="Community" placeholder="technology or technology@lemmy.ml" required value={community} onChange={(e) => setCommunity(e.target.value)} autoCapitalize="none" />
         <Button type="submit" className="sm:justify-self-start" disabled={connect.isPending}>
           {connect.isPending ? 'Connecting…' : 'Connect Lemmy'}
