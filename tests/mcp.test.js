@@ -3,12 +3,12 @@ import request from 'supertest';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import app from '../app.js';
-import { pool } from '../db/pool.js';
 import { pool } from '../db/pool.js';
 import { hashToken } from '../lib/tokens.js';
 
@@ -181,6 +181,45 @@ describe('mcp server', () => {
       expect(refused.content[0].text).toMatch(/posting schedule/);
     } finally {
       await client.close();
+    }
+  }, 20000);
+
+  it('attaches media named by url, on create and on add_post_media', async () => {
+    const { agent, token } = await createUserWithToken('mcp-url@example.com');
+    const account = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@mcp' });
+    const files = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'video/mp4' });
+      res.end('mp4-bytes');
+    });
+    await new Promise((resolve) => files.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${files.address().port}`;
+    process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
+
+    const client = await connectMcpClient(token);
+    try {
+      const post = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: {
+            social_account_id: String(account.body.id),
+            content: 'from a link',
+            media: [{ url: `${origin}/a.mp4`, alt_text: 'linked clip' }],
+          },
+        })
+      );
+      expect(post.media.map((m) => [m.media_type, m.alt_text])).toEqual([['video', 'linked clip']]);
+
+      const added = toolJson(
+        await client.callTool({
+          name: 'add_post_media',
+          arguments: { post_id: String(post.id), media: [{ url: `${origin}/b.mp4` }] },
+        })
+      );
+      expect(added.media).toHaveLength(2);
+    } finally {
+      await client.close();
+      delete process.env.MEDIA_URL_ALLOW_PRIVATE;
+      await new Promise((resolve) => files.close(resolve));
     }
   }, 20000);
 
