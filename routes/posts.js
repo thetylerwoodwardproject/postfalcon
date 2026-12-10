@@ -142,6 +142,8 @@ const createPostSchema = z
     tiktok_options: tiktokOptions,
     youtube_options: youtubeOptions,
     lemmy_options: lemmyOptions,
+    // The feed article this post shares (Feeds page -> Share); only recorded, never required.
+    feed_item_id: z.coerce.number().int().positive().optional(),
   })
   .refine((d) => d.social_account_id || (d.social_account_ids && d.social_account_ids.length), {
     message: 'social_account_id or social_account_ids is required',
@@ -334,6 +336,7 @@ router.post(
       alt_texts,
       media_urls,
       queue,
+      feed_item_id,
     } = req.body;
     const uploaded = req.files || [];
     const reject = async (status, body) => {
@@ -383,10 +386,10 @@ router.post(
       db.query(
         `INSERT INTO posts
            (user_id, social_account_id, content, status, scheduled_for, repeat_interval, repeat_until, crosspost_group_id,
-            platform_options)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            platform_options, feed_item_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, (SELECT id FROM feed_items WHERE id = $10))
          RETURNING *`,
-        [req.user.id, accId, content, status, when, repeat_interval ?? null, repeat_until ?? null, groupId, platformOptions]
+        [req.user.id, accId, content, status, when, repeat_interval ?? null, repeat_until ?? null, groupId, platformOptions, feed_item_id ?? null]
       );
 
     // Take the channel's next free slot. One transaction under a per-channel lock, so two people

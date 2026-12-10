@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/sonner';
 // Each page is its own chunk, so the first load only fetches the page you opened (Recharts,
 // for one, is only needed by Analytics).
 const DashboardPage = lazy(() => import('@/pages/dashboard'));
+const FeedsPage = lazy(() => import('@/pages/feeds'));
 const SettingsPage = lazy(() => import('@/pages/settings'));
 const AccountsPage = lazy(() => import('@/pages/accounts'));
 const AnalyticsPage = lazy(() => import('@/pages/analytics'));
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
           <Suspense fallback={null}>
           <Routes>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/feeds" element={<FeedsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/accounts" element={<AccountsPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />

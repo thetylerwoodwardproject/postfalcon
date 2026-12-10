@@ -190,6 +190,32 @@ lib/                 passport strategy, mailer (real SMTP via nodemailer, falls 
                      blurred copy of itself and converts to JPEG, via `sharp` — the Instagram adapter
                      publishes that temporary copy instead of the original and deletes it afterwards),
                      webhooks.js (deliverWebhooks() — HMAC-signed outbound POST, fire-and-forget)
+lib/feeds.js         RSS / Atom / RDF / JSON Feed reader (migration 037: `feeds`, `feed_items`, `feed_rules`, and
+                     `posts.feed_item_id`/`feed_rule_id`). `discoverFeed()` takes a feed or a site's home page (follows
+                     <link rel=alternate>, then common paths like /feed), every fetch goes through remoteMedia's `guardedGet`
+                     (private addresses refused, redirects re-checked, gzip, 5MB cap). `parseFeed()` uses fast-xml-parser and
+                     yields title, plain-text summary (<=400 chars), thumbnail (media:thumbnail/content, enclosure image,
+                     itunes:image, else the first <img>; plain http is upgraded to https since the CSP only loads https
+                     images), author, categories, podcast audio. The site's favicon is downloaded once, re-encoded to a 64px
+                     PNG by sharp and kept with the media (`feeds.favicon` = media name, served at /uploads/<name>);
+                     thumbnails are hotlinked with referrerpolicy=no-referrer. `refreshDueFeeds()` runs every 5 min from
+                     scheduler.js: each feed has `check_every_minutes` (15 min to a week, default 60), conditional GET
+                     (etag/last-modified), back-off after errors (interval x2^errors, capped at 24x), newest 300 items kept
+                     per feed (items with posts are never pruned). Auto-share: `feed_rules` (per feed; keywords match title/
+                     summary/author/categories case-insensitively, empty = every item, plus exclude words; channels; action
+                     draft|queue|now; text template with {title} {url} {summary} {author} {site} {tags}, shortened to 280
+                     chars) run only on items that are NEW in a fetch and published within 3 days, so a feed's back
+                     catalogue (the first fetch) is never auto-shared; max 5 per rule per run; accounts that need reconnecting
+                     are skipped; `queue` takes the channel's next free slot under the same advisory lock as the composer and
+                     falls back to a draft with no schedule. routes/feeds.js is mounted at /api/v1/feeds (so OAuth connector tokens,
+                     which only work under /api/v1, reach it too; documented in /api-docs): reads for everyone, feeds/refresh need an editor (`writesNeed('editor')`), rules need a manager
+                     (they publish on their own). Sharing by hand is the composer: web/src/pages/feeds.tsx opens it with
+                     `prefillContent` and `feedItemId` (`POST /api/v1/posts` accepts `feed_item_id`, recorded on the post so the
+                     article shows "Shared"). React page: `/feeds` (all articles) and `/feeds?feed=ID` (one feed: header,
+                     auto-share rules, articles); ids from these routes are numbers (BIGSERIAL strings converted in the
+                     presenters). MCP: `list_feeds`, `follow_feed`, `list_feed_rules`, `save_feed_rule` (create, or update/pause with `rule_id`; no delete tool on purpose, pausing covers it), `list_feed_items` (poll with `after_id` = the previous call's `last_id`: only newer articles,
+                     oldest first; also since/query/tag/unshared/feed filters) and `refresh_feed`; `create_post` takes `feed_item_id`.
+                     Tests: tests/feeds.test.js (a local http server with MEDIA_URL_ALLOW_PRIVATE).
 routes/metaCallbacks.js  Meta's server-to-server Threads callbacks (uninstall, data deletion) at
                      /api/meta/*: signed_request verified by HMAC with THREADS_CLIENT_SECRET, mounted
                      ahead of csrfProtection with express.urlencoded, no session auth.
@@ -247,9 +273,9 @@ lib/ai.js            The composer's AI assistant (Assist button): write/rewrite/
                      rate-limited per user (`aiAssistLimiter`); post text is never logged (only an `ai_assist` product event
                      with the mode). UI: web/src/components/composer/ai-assist.tsx (suggestion first, "Use it" replaces the
                      caption). No MCP tool on purpose: an MCP client is already an LLM. Tests: tests/ai.test.js.
-lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 9 MCP tools
+lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 15 MCP tools
                      (list_accounts/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
-                     remove_post_media/get_analytics_summary) are defined, each a thin call against
+                     remove_post_media/get_analytics_summary/list_feeds/list_feed_items/refresh_feed/follow_feed/list_feed_rules/save_feed_rule) are defined, each a thin call against
                      Postcaster's own REST API. Media items take a `url` (sent on as media_urls: the
                      server downloads it via lib/remoteMedia.js, which refuses private/loopback
                      addresses unless MEDIA_URL_ALLOW_PRIVATE=true), base64 `data`, or — only with

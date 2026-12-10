@@ -59,7 +59,13 @@ const ALL_TOOLS = [
   'duplicate_post',
   'get_analytics_summary',
   'list_accounts',
+  'follow_feed',
+  'list_feed_items',
+  'list_feed_rules',
+  'list_feeds',
   'list_posts',
+  'refresh_feed',
+  'save_feed_rule',
   'remove_post_media',
   'update_post',
 ].sort();
@@ -319,6 +325,85 @@ describe('mcp server', () => {
       await client.close();
     }
   }, 20000);
+
+  it('polls the followed feeds with an after_id cursor and links a post to the article it shares', async () => {
+    const { agent, token } = await createUserWithToken('mcp-feeds@example.com');
+    const feed = (
+      await pool.query(`INSERT INTO feeds (url, title, tags) VALUES ('https://blog.example/feed', 'The Blog', '{news}') RETURNING id`)
+    ).rows[0];
+    const addItem = async (n, extra = '') =>
+      (
+        await pool.query(
+          `INSERT INTO feed_items (feed_id, guid, url, title, summary, categories, published_at)
+           VALUES ($1, $2, $3, $4, 'A short summary.', $5, now() - ($6 || ' hours')::interval) RETURNING id`,
+          [feed.id, `g${n}`, `https://blog.example/${n}`, `Story ${n}`, extra ? [extra] : [], String(10 - n)]
+        )
+      ).rows[0].id;
+    for (const n of [1, 2, 3]) await addItem(n, n === 2 ? 'Gear' : '');
+
+    const client = await connectMcpClient(token);
+    try {
+      const feeds = toolJson(await client.callTool({ name: 'list_feeds', arguments: {} }));
+      expect(feeds).toHaveLength(1);
+      expect(feeds[0]).toMatchObject({ display_name: 'The Blog', item_count: 3, tags: ['news'] });
+
+      // Newest first without a cursor.
+      const newest = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { limit: 2 } }));
+      expect(newest.items.map((i) => i.title)).toEqual(['Story 3', 'Story 2']);
+
+      // Polling: oldest first from a cursor, and the cursor moves forward.
+      const first = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { after_id: 0, limit: 2 } }));
+      expect(first.items.map((i) => i.title)).toEqual(['Story 1', 'Story 2']);
+      expect(first.has_more).toBe(true);
+      const second = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { after_id: first.last_id } }));
+      expect(second.items.map((i) => i.title)).toEqual(['Story 3']);
+      const none = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { after_id: second.last_id } }));
+      expect(none).toMatchObject({ items: [], last_id: null });
+      // A new article after that shows up on the next poll.
+      await addItem(4);
+      const fresh = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { after_id: second.last_id } }));
+      expect(fresh.items.map((i) => i.title)).toEqual(['Story 4']);
+
+      // Filters.
+      const tagged = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { tag: 'gear' } }));
+      expect(tagged.items.map((i) => i.title)).toEqual(['Story 2']);
+
+      // Sharing: the post records the article, which then reads as shared.
+      const account = (await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@feeds' })).body;
+      const post = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: { social_account_id: account.id, content: 'Story 3 https://blog.example/3', feed_item_id: second.items[0].id },
+        })
+      );
+      expect(Number(post.feed_item_id)).toBe(second.items[0].id);
+      const unshared = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { unshared: true } }));
+      expect(unshared.items.map((i) => i.title)).not.toContain('Story 3');
+
+      // Rules: create, list, update (pause), and a bad channel is a tool error.
+      const rule = toolJson(
+        await client.callTool({
+          name: 'save_feed_rule',
+          arguments: { feed_id: feed.id, name: 'Gear', keywords: ['gear'], social_account_ids: [account.id], action: 'draft' },
+        })
+      );
+      expect(rule).toMatchObject({ name: 'Gear', keywords: ['gear'], action: 'draft', active: true });
+      const paused = toolJson(
+        await client.callTool({ name: 'save_feed_rule', arguments: { rule_id: rule.id, active: false, action: 'queue' } })
+      );
+      expect(paused).toMatchObject({ id: rule.id, active: false, action: 'queue', keywords: ['gear'] });
+      const rules = toolJson(await client.callTool({ name: 'list_feed_rules', arguments: { feed_id: feed.id } }));
+      expect(rules.map((r) => r.id)).toEqual([rule.id]);
+      const noFeed = await client.callTool({ name: 'save_feed_rule', arguments: { name: 'x', social_account_ids: [account.id] } });
+      expect(noFeed.isError).toBe(true);
+
+      // Following something that is not reachable is a tool error, not a crash.
+      const bad = await client.callTool({ name: 'follow_feed', arguments: { url: 'http://127.0.0.1:1/nothing' } });
+      expect(bad.isError).toBe(true);
+    } finally {
+      await client.close();
+    }
+  }, 30000);
 
   it('surfaces an invalid social_account_id as an MCP tool error, not a crash', async () => {
     const { token } = await createUserWithToken('mcp-error@example.com');

@@ -4,6 +4,7 @@
 // main.tsx.
 export const SPA_PATHS = new Set([
   '/dashboard',
+  '/feeds',
   '/settings',
   '/accounts',
   '/analytics',

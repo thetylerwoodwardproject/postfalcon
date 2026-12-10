@@ -91,6 +91,8 @@ export function Composer({
   editing,
   prefillDate,
   defaultAccountId,
+  prefillContent,
+  feedItemId,
   onClose,
   onSaved,
   onDuplicate,
@@ -99,6 +101,9 @@ export function Composer({
   editing: Post | null;
   prefillDate: Date | null;
   defaultAccountId: number | null;
+  // A new post that starts with this text (the Feeds page's Share), and the feed article it shares.
+  prefillContent?: string;
+  feedItemId?: number;
   onClose: () => void;
   onSaved: (result: ComposerResult) => void;
   // Copies the saved post into a new draft and reopens the composer on it (the caller does both).
@@ -111,7 +116,7 @@ export function Composer({
   const [selected, setSelected] = useState<number[]>(() =>
     editing ? [editing.social_account_id] : defaultAccountId && accounts.some((a) => a.id === defaultAccountId) ? [defaultAccountId] : accounts[0] ? [accounts[0].id] : []
   );
-  const [content, setContent] = useState(editing?.content ?? '');
+  const [content, setContent] = useState(editing?.content ?? prefillContent ?? '');
   const [items, setItems] = useState<MediaItem[]>(() => (editing?.media ?? []).map((m) => savedItem(m)));
   // Removed items wait here for Save like every other change, so the newest can be undone.
   const [trash, setTrash] = useState<{ item: MediaItem; index: number }[]>([]);
@@ -452,6 +457,7 @@ export function Composer({
         if (tiktokOptions) body.set('tiktok_options', JSON.stringify(tiktokOptions));
         if (youtubeOptions) body.set('youtube_options', JSON.stringify(youtubeOptions));
         if (lemmyOptions) body.set('lemmy_options', JSON.stringify(lemmyOptions));
+        if (feedItemId) body.set('feed_item_id', String(feedItemId));
         let created: Post | { posts: Post[] };
         let fresh: NewItem[] = [];
         if (items.length) ({ result: created, fresh } = await uploadNew<Post | { posts: Post[] }>('/api/v1/posts', body));

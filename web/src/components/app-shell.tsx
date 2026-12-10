@@ -12,6 +12,7 @@ import {
   LogOutIcon,
   MoonIcon,
   PlugIcon,
+  RssIcon,
   SettingsIcon,
   SlidersHorizontalIcon,
   SunIcon,
@@ -44,6 +45,7 @@ import { setTheme, useAppearance } from '@/lib/appearance';
 
 const MAIN_NAV = [
   { href: '/dashboard', label: 'Calendar', icon: CalendarDaysIcon },
+  { href: '/feeds', label: 'Feeds', icon: RssIcon },
   { href: '/analytics', label: 'Analytics', icon: BarChart3Icon },
   { href: '/accounts', label: 'Accounts', icon: PlugIcon },
   { href: '/settings', label: 'Settings', icon: SettingsIcon },
