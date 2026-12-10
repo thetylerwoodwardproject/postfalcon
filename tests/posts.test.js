@@ -805,6 +805,14 @@ describe('media_urls', () => {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
         return res.end('octet-bytes');
       }
+      if (req.url === '/dl/named') {
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="soundbite.mp4"' });
+        return res.end('named-bytes');
+      }
+      if (req.url === '/dl/sniffed') {
+        res.writeHead(200, { 'Content-Type': 'binary/octet-stream' });
+        return res.end(Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(12)]));
+      }
       if (req.url === '/moved') {
         res.writeHead(302, { Location: '/cat.png' });
         return res.end();
@@ -866,9 +874,17 @@ describe('media_urls', () => {
     const missing = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: [`${origin}/nope.png`] });
     expect(missing.status).toBe(400);
 
+    // Extension-less download links: the Content-Disposition name or the file's first bytes decide.
+    const named = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: [`${origin}/dl/named`] });
+    expect(named.status).toBe(201);
+    expect(named.body.media.at(-1).url).toMatch(/\.mp4$/);
+    const sniffed = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: [`${origin}/dl/sniffed`] });
+    expect(sniffed.status).toBe(201);
+    expect(sniffed.body.media.at(-1).url).toMatch(/\.mp4$/);
+
     const added = await client.post(`/api/v1/posts/${post.body.id}/media`).send({ media_urls: `${origin}/cat.png` });
     expect(added.status).toBe(201);
-    expect(added.body.media).toHaveLength(2);
+    expect(added.body.media).toHaveLength(4);
   });
 
   it('refuses URLs on private or loopback addresses', async () => {
