@@ -59,10 +59,13 @@ const ALL_TOOLS = [
   'duplicate_post',
   'get_analytics_summary',
   'list_accounts',
+  'follow_feed',
   'list_feed_items',
+  'list_feed_rules',
   'list_feeds',
   'list_posts',
   'refresh_feed',
+  'save_feed_rule',
   'remove_post_media',
   'update_post',
 ].sort();
@@ -376,6 +379,27 @@ describe('mcp server', () => {
       expect(Number(post.feed_item_id)).toBe(second.items[0].id);
       const unshared = toolJson(await client.callTool({ name: 'list_feed_items', arguments: { unshared: true } }));
       expect(unshared.items.map((i) => i.title)).not.toContain('Story 3');
+
+      // Rules: create, list, update (pause), and a bad channel is a tool error.
+      const rule = toolJson(
+        await client.callTool({
+          name: 'save_feed_rule',
+          arguments: { feed_id: feed.id, name: 'Gear', keywords: ['gear'], social_account_ids: [account.id], action: 'draft' },
+        })
+      );
+      expect(rule).toMatchObject({ name: 'Gear', keywords: ['gear'], action: 'draft', active: true });
+      const paused = toolJson(
+        await client.callTool({ name: 'save_feed_rule', arguments: { rule_id: rule.id, active: false, action: 'queue' } })
+      );
+      expect(paused).toMatchObject({ id: rule.id, active: false, action: 'queue', keywords: ['gear'] });
+      const rules = toolJson(await client.callTool({ name: 'list_feed_rules', arguments: { feed_id: feed.id } }));
+      expect(rules.map((r) => r.id)).toEqual([rule.id]);
+      const noFeed = await client.callTool({ name: 'save_feed_rule', arguments: { name: 'x', social_account_ids: [account.id] } });
+      expect(noFeed.isError).toBe(true);
+
+      // Following something that is not reachable is a tool error, not a crash.
+      const bad = await client.callTool({ name: 'follow_feed', arguments: { url: 'http://127.0.0.1:1/nothing' } });
+      expect(bad.isError).toBe(true);
     } finally {
       await client.close();
     }

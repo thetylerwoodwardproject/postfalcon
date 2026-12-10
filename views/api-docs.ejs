@@ -243,11 +243,12 @@ X-Postfalcon-Signature: sha256=&lt;hex&gt;</code></pre>
       <p>
         Postcaster ships an <a href="https://modelcontextprotocol.io" target="_blank" rel="noopener">MCP</a>
         server built on this same API, in two forms depending on how your agent connects &mdash;
-        both expose the same 12 tools (<code>list_accounts</code>, <code>list_posts</code>,
+        both expose the same 15 tools (<code>list_accounts</code>, <code>list_posts</code>,
         <code>create_post</code>, <code>update_post</code>, <code>duplicate_post</code>, <code>delete_post</code>,
         <code>add_post_media</code>, <code>remove_post_media</code>,
         <code>get_analytics_summary</code>, <code>list_feeds</code>, <code>list_feed_items</code>,
-        <code>refresh_feed</code>). <code>list_feed_items</code> is made for polling: pass the previous
+        <code>refresh_feed</code>, <code>follow_feed</code>, <code>list_feed_rules</code>,
+        <code>save_feed_rule</code>). <code>list_feed_items</code> is made for polling: pass the previous
         call's <code>last_id</code> as <code>after_id</code> and you get only the articles that arrived since. <code>create_post</code> and <code>add_post_media</code> attach
         images and video by public URL or as base64 data, and the local command can also read a file
         path on your computer. <code>create_post</code> and <code>update_post</code> also take
