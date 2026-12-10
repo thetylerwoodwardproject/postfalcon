@@ -207,13 +207,15 @@ lib/feeds.js         RSS / Atom / RDF / JSON Feed reader (migration 037: `feeds`
                      chars) run only on items that are NEW in a fetch and published within 3 days, so a feed's back
                      catalogue (the first fetch) is never auto-shared; max 5 per rule per run; accounts that need reconnecting
                      are skipped; `queue` takes the channel's next free slot under the same advisory lock as the composer and
-                     falls back to a draft with no schedule. routes/feeds.js is mounted at /api/feeds (session or Bearer, not
-                     /api/v1): reads for everyone, feeds/refresh need an editor (`writesNeed('editor')`), rules need a manager
+                     falls back to a draft with no schedule. routes/feeds.js is mounted at /api/v1/feeds (so OAuth connector tokens,
+                     which only work under /api/v1, reach it too; documented in /api-docs): reads for everyone, feeds/refresh need an editor (`writesNeed('editor')`), rules need a manager
                      (they publish on their own). Sharing by hand is the composer: web/src/pages/feeds.tsx opens it with
                      `prefillContent` and `feedItemId` (`POST /api/v1/posts` accepts `feed_item_id`, recorded on the post so the
                      article shows "Shared"). React page: `/feeds` (all articles) and `/feeds?feed=ID` (one feed: header,
                      auto-share rules, articles); ids from these routes are numbers (BIGSERIAL strings converted in the
-                     presenters). No MCP tool yet. Tests: tests/feeds.test.js (a local http server with MEDIA_URL_ALLOW_PRIVATE).
+                     presenters). MCP: `list_feeds`, `list_feed_items` (poll with `after_id` = the previous call's `last_id`: only newer articles,
+                     oldest first; also since/query/tag/unshared/feed filters) and `refresh_feed`; `create_post` takes `feed_item_id`.
+                     Tests: tests/feeds.test.js (a local http server with MEDIA_URL_ALLOW_PRIVATE).
 routes/metaCallbacks.js  Meta's server-to-server Threads callbacks (uninstall, data deletion) at
                      /api/meta/*: signed_request verified by HMAC with THREADS_CLIENT_SECRET, mounted
                      ahead of csrfProtection with express.urlencoded, no session auth.
@@ -271,9 +273,9 @@ lib/ai.js            The composer's AI assistant (Assist button): write/rewrite/
                      rate-limited per user (`aiAssistLimiter`); post text is never logged (only an `ai_assist` product event
                      with the mode). UI: web/src/components/composer/ai-assist.tsx (suggestion first, "Use it" replaces the
                      caption). No MCP tool on purpose: an MCP client is already an LLM. Tests: tests/ai.test.js.
-lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 9 MCP tools
+lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 12 MCP tools
                      (list_accounts/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
-                     remove_post_media/get_analytics_summary) are defined, each a thin call against
+                     remove_post_media/get_analytics_summary/list_feeds/list_feed_items/refresh_feed) are defined, each a thin call against
                      Postcaster's own REST API. Media items take a `url` (sent on as media_urls: the
                      server downloads it via lib/remoteMedia.js, which refuses private/loopback
                      addresses unless MEDIA_URL_ALLOW_PRIVATE=true), base64 `data`, or — only with

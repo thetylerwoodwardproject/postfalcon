@@ -181,12 +181,12 @@ describe('feeds API', () => {
   hits = {};
 
   it('requires authentication', async () => {
-    expect((await request(app).get('/api/feeds')).status).toBe(401);
+    expect((await request(app).get('/api/v1/feeds')).status).toBe(401);
   });
 
   it('follows a site by its home page: finds the feed, the icon and the back catalogue', async () => {
     const { client } = await loginNewUser();
-    const res = await client.post('/api/feeds').send({ url: base, tags: ['Podcasts', 'podcasts'] });
+    const res = await client.post('/api/v1/feeds').send({ url: base, tags: ['Podcasts', 'podcasts'] });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ url: `${base}/feed`, title: 'The Show', display_name: 'The Show', item_count: 2, tags: ['podcasts'], rule_count: 0 });
     expect(typeof res.body.id).toBe('number');
@@ -194,7 +194,7 @@ describe('feeds API', () => {
     const icon = await client.get(res.body.favicon_url);
     expect(icon.status).toBe(200);
 
-    const dup = await client.post('/api/feeds').send({ url: `${base}/feed` });
+    const dup = await client.post('/api/v1/feeds').send({ url: `${base}/feed` });
     expect(dup.status).toBe(409);
     expect(dup.body.error).toBe('already_following');
   });
@@ -208,13 +208,13 @@ describe('feeds API', () => {
     });
     await new Promise((resolve) => bare.listen(0, '127.0.0.1', resolve));
     try {
-      const plain = await client.post('/api/feeds').send({ url: `http://127.0.0.1:${bare.address().port}/` });
+      const plain = await client.post('/api/v1/feeds').send({ url: `http://127.0.0.1:${bare.address().port}/` });
       expect(plain.status).toBe(400);
       expect(plain.body.error).toBe('not_found');
     } finally {
       await new Promise((resolve) => bare.close(resolve));
     }
-    const missing = await client.post('/api/feeds').send({ url: `${base}/nothing` });
+    const missing = await client.post('/api/v1/feeds').send({ url: `${base}/nothing` });
     expect(missing.status).toBe(400);
     expect(missing.body.message).toMatch(/404/);
   });
@@ -223,7 +223,7 @@ describe('feeds API', () => {
     delete process.env.MEDIA_URL_ALLOW_PRIVATE;
     try {
       const { client } = await loginNewUser();
-      const res = await client.post('/api/feeds').send({ url: 'http://127.0.0.1:9/feed' });
+      const res = await client.post('/api/v1/feeds').send({ url: 'http://127.0.0.1:9/feed' });
       expect(res.status).toBe(400);
     } finally {
       process.env.MEDIA_URL_ALLOW_PRIVATE = 'true';
@@ -232,10 +232,10 @@ describe('feeds API', () => {
 
   it('lists items across feeds and per feed, with search and shared filters', async () => {
     const { client } = await loginNewUser();
-    const a = (await client.post('/api/feeds').send({ url: `${base}/feed` })).body;
-    await client.post('/api/feeds').send({ url: `${base}/atom` });
+    const a = (await client.post('/api/v1/feeds').send({ url: `${base}/feed` })).body;
+    await client.post('/api/v1/feeds').send({ url: `${base}/atom` });
 
-    const all = await client.get('/api/feeds/items');
+    const all = await client.get('/api/v1/feeds/items');
     expect(all.body.items).toHaveLength(3);
     expect(all.body.items[0]).toMatchObject({ title: 'Episode 2: Dark fiber & you', feed_name: 'The Show', post_count: 0 });
     // Pictures are asked for over https: the CSP won't load plain http ones.
@@ -243,71 +243,71 @@ describe('feeds API', () => {
     expect(typeof all.body.items[0].id).toBe('number');
     expect(typeof all.body.items[0].feed_id).toBe('number');
 
-    const one = await client.get(`/api/feeds/items?feed=${a.id}`);
+    const one = await client.get(`/api/v1/feeds/items?feed=${a.id}`);
     expect(one.body.items).toHaveLength(2);
-    expect((await client.get('/api/feeds/items?q=hello')).body.items.map((i) => i.title).sort()).toEqual(['Episode 1: Hello', 'Hello atom']);
-    expect((await client.get('/api/feeds/items?tag=radio')).body.items).toHaveLength(1);
-    expect((await client.get('/api/feeds/items?limit=1')).body).toMatchObject({ has_more: true });
-    expect((await client.get('/api/feeds/items?shared=yes')).body.items).toHaveLength(0);
+    expect((await client.get('/api/v1/feeds/items?q=hello')).body.items.map((i) => i.title).sort()).toEqual(['Episode 1: Hello', 'Hello atom']);
+    expect((await client.get('/api/v1/feeds/items?tag=radio')).body.items).toHaveLength(1);
+    expect((await client.get('/api/v1/feeds/items?limit=1')).body).toMatchObject({ has_more: true });
+    expect((await client.get('/api/v1/feeds/items?shared=yes')).body.items).toHaveLength(0);
   });
 
   it('records the feed item a post shares', async () => {
     const { client } = await loginNewUser();
-    await client.post('/api/feeds').send({ url: `${base}/feed` });
+    await client.post('/api/v1/feeds').send({ url: `${base}/feed` });
     const account = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' });
-    const [item] = (await client.get('/api/feeds/items')).body.items;
+    const [item] = (await client.get('/api/v1/feeds/items')).body.items;
     const post = await client.post('/api/v1/posts').send({ social_account_id: account.body.id, content: `${item.title} ${item.url}`, feed_item_id: item.id });
     expect(post.status).toBe(201);
-    const after = (await client.get('/api/feeds/items')).body.items.find((i) => i.id === item.id);
+    const after = (await client.get('/api/v1/feeds/items')).body.items.find((i) => i.id === item.id);
     expect(after.post_count).toBe(1);
-    expect((await client.get('/api/feeds/items?shared=yes')).body.items).toHaveLength(1);
-    expect((await client.get('/api/feeds/items?shared=no')).body.items).toHaveLength(1);
+    expect((await client.get('/api/v1/feeds/items?shared=yes')).body.items).toHaveLength(1);
+    expect((await client.get('/api/v1/feeds/items?shared=no')).body.items).toHaveLength(1);
   });
 
   it('checks a feed again: new items arrive once, a 304 changes nothing', async () => {
     const { client } = await loginNewUser();
-    const feed = (await client.post('/api/feeds').send({ url: `${base}/feed` })).body;
+    const feed = (await client.post('/api/v1/feeds').send({ url: `${base}/feed` })).body;
     etag = '"v1"';
     podcastItems = [{ id: 'ep3', title: 'Episode 3', link: '/ep/3', ago: HOUR, cat: ['Tech'] }, ...podcastItems];
-    const first = await client.post(`/api/feeds/${feed.id}/refresh`);
+    const first = await client.post(`/api/v1/feeds/${feed.id}/refresh`);
     expect(first.body).toMatchObject({ ok: true, added: 1 });
     expect(first.body.feed.item_count).toBe(3);
-    const again = await client.post(`/api/feeds/${feed.id}/refresh`);
+    const again = await client.post(`/api/v1/feeds/${feed.id}/refresh`);
     expect(again.body).toMatchObject({ ok: true, added: 0, unchanged: true });
   });
 
   it('records a failing feed and backs off', async () => {
     const { client } = await loginNewUser();
-    const feed = (await client.post('/api/feeds').send({ url: `${base}/feed` })).body;
+    const feed = (await client.post('/api/v1/feeds').send({ url: `${base}/feed` })).body;
     await pool.query('UPDATE feeds SET url = $2 WHERE id = $1', [feed.id, `${base}/gone`]);
-    const res = await client.post(`/api/feeds/${feed.id}/refresh`);
+    const res = await client.post(`/api/v1/feeds/${feed.id}/refresh`);
     expect(res.body.ok).toBe(false);
-    const after = (await client.get(`/api/feeds/${feed.id}`)).body;
+    const after = (await client.get(`/api/v1/feeds/${feed.id}`)).body;
     expect(after.error_count).toBe(1);
     expect(after.last_error).toMatch(/404/);
   });
 
   it('edits and deletes a feed, and a viewer can only read', async () => {
     const { client } = await loginNewUser();
-    const feed = (await client.post('/api/feeds').send({ url: `${base}/feed` })).body;
-    const patched = await client.patch(`/api/feeds/${feed.id}`).send({ name: 'Wire Talk', tags: ['audio'], check_every_minutes: 180 });
+    const feed = (await client.post('/api/v1/feeds').send({ url: `${base}/feed` })).body;
+    const patched = await client.patch(`/api/v1/feeds/${feed.id}`).send({ name: 'Wire Talk', tags: ['audio'], check_every_minutes: 180 });
     expect(patched.body).toMatchObject({ display_name: 'Wire Talk', tags: ['audio'], check_every_minutes: 180 });
-    expect((await client.patch(`/api/feeds/${feed.id}`).send({ check_every_minutes: 7 })).status).toBe(400);
+    expect((await client.patch(`/api/v1/feeds/${feed.id}`).send({ check_every_minutes: 7 })).status).toBe(400);
 
     const { client: viewer } = await loginNewUser('viewer');
     await pool.query("UPDATE users SET role = 'viewer', is_admin = false WHERE email LIKE 'feed%' AND id = (SELECT max(id) FROM users)");
-    expect((await viewer.get('/api/feeds')).status).toBe(200);
-    expect((await viewer.post('/api/feeds').send({ url: `${base}/feed` })).status).toBe(403);
-    expect((await viewer.delete(`/api/feeds/${feed.id}`)).status).toBe(403);
+    expect((await viewer.get('/api/v1/feeds')).status).toBe(200);
+    expect((await viewer.post('/api/v1/feeds').send({ url: `${base}/feed` })).status).toBe(403);
+    expect((await viewer.delete(`/api/v1/feeds/${feed.id}`)).status).toBe(403);
 
-    expect((await client.delete(`/api/feeds/${feed.id}`)).status).toBe(204);
-    expect((await client.get(`/api/feeds/${feed.id}`)).status).toBe(404);
+    expect((await client.delete(`/api/v1/feeds/${feed.id}`)).status).toBe(204);
+    expect((await client.get(`/api/v1/feeds/${feed.id}`)).status).toBe(404);
   });
 
   describe('auto-share rules', () => {
     async function setup() {
       const { client, userId } = await loginNewUser();
-      const feed = (await client.post('/api/feeds').send({ url: `${base}/feed` })).body;
+      const feed = (await client.post('/api/v1/feeds').send({ url: `${base}/feed` })).body;
       const account = (await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@me' })).body;
       return { client, userId, feed, account };
     }
@@ -317,58 +317,58 @@ describe('feeds API', () => {
 
     it('validates rules and needs a manager to change them', async () => {
       const { client, feed, account } = await setup();
-      const bad = await client.post(`/api/feeds/${feed.id}/rules`).send({ social_account_ids: [999999] });
+      const bad = await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ social_account_ids: [999999] });
       expect(bad.status).toBe(400);
-      const none = await client.post(`/api/feeds/${feed.id}/rules`).send({ social_account_ids: [] });
+      const none = await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ social_account_ids: [] });
       expect(none.status).toBe(400);
 
-      const ok = await client.post(`/api/feeds/${feed.id}/rules`).send({ name: 'Tech only', keywords: ['tech'], social_account_ids: [account.id] });
+      const ok = await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ name: 'Tech only', keywords: ['tech'], social_account_ids: [account.id] });
       expect(ok.status).toBe(201);
       expect(ok.body.social_account_ids).toEqual([Number(account.id)]);
       expect(ok.body).toMatchObject({ action: 'draft', keywords: ['tech'], template: '{title}\n\n{url}', active: true });
-      expect((await client.get(`/api/feeds/${feed.id}/rules`)).body).toHaveLength(1);
-      const patched = await client.patch(`/api/feeds/rules/${ok.body.id}`).send({ active: false, action: 'queue' });
+      expect((await client.get(`/api/v1/feeds/${feed.id}/rules`)).body).toHaveLength(1);
+      const patched = await client.patch(`/api/v1/feeds/rules/${ok.body.id}`).send({ active: false, action: 'queue' });
       expect(patched.body).toMatchObject({ active: false, action: 'queue' });
 
       const { client: editor } = await loginNewUser();
       await pool.query("UPDATE users SET role = 'editor', is_admin = false WHERE id = (SELECT max(id) FROM users)");
-      expect((await editor.post(`/api/feeds/${feed.id}/rules`).send({ social_account_ids: [account.id] })).status).toBe(403);
-      expect((await editor.get(`/api/feeds/${feed.id}/rules`)).status).toBe(200);
+      expect((await editor.post(`/api/v1/feeds/${feed.id}/rules`).send({ social_account_ids: [account.id] })).status).toBe(403);
+      expect((await editor.get(`/api/v1/feeds/${feed.id}/rules`)).status).toBe(200);
 
-      expect((await client.delete(`/api/feeds/rules/${ok.body.id}`)).status).toBe(204);
+      expect((await client.delete(`/api/v1/feeds/rules/${ok.body.id}`)).status).toBe(204);
     });
 
     it('turns new matching items into draft posts, never the back catalogue', async () => {
       const { client, feed, account } = await setup();
-      const rule = (await client.post(`/api/feeds/${feed.id}/rules`).send({ keywords: ['tech'], social_account_ids: [account.id] })).body;
+      const rule = (await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ keywords: ['tech'], social_account_ids: [account.id] })).body;
       // Nothing from the first fetch was shared.
       expect((await pool.query('SELECT count(*)::int AS n FROM posts WHERE feed_rule_id = $1', [rule.id])).rows[0].n).toBe(0);
 
       addEpisode('ep3'); // Tech: matches
       addEpisode('ep4', { cat: ['Sports'] }); // doesn't
-      const res = await client.post(`/api/feeds/${feed.id}/refresh`);
+      const res = await client.post(`/api/v1/feeds/${feed.id}/refresh`);
       expect(res.body).toMatchObject({ added: 2, shared: 1 });
 
       const { rows } = await pool.query('SELECT p.*, i.title AS item_title FROM posts p JOIN feed_items i ON i.id = p.feed_item_id WHERE p.feed_rule_id = $1', [rule.id]);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ status: 'draft', item_title: 'Episode ep3', social_account_id: account.id });
       expect(rows[0].content).toBe(`Episode ep3\n\n${base}/ep/ep3`);
-      expect((await client.get(`/api/feeds/${feed.id}/rules`)).body[0]).toMatchObject({ fired_count: 1 });
+      expect((await client.get(`/api/v1/feeds/${feed.id}/rules`)).body[0]).toMatchObject({ fired_count: 1 });
 
       // The same items never share twice.
-      await client.post(`/api/feeds/${feed.id}/refresh`);
+      await client.post(`/api/v1/feeds/${feed.id}/refresh`);
       expect((await pool.query('SELECT count(*)::int AS n FROM posts WHERE feed_rule_id = $1', [rule.id])).rows[0].n).toBe(1);
     });
 
     it('can schedule for right now, queue into the posting schedule, and skips old articles', async () => {
       const { client, feed, account } = await setup();
-      const now = (await client.post(`/api/feeds/${feed.id}/rules`).send({ action: 'now', social_account_ids: [account.id], template: 'New: {title}' })).body;
-      const queued = (await client.post(`/api/feeds/${feed.id}/rules`).send({ action: 'queue', social_account_ids: [account.id] })).body;
+      const now = (await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ action: 'now', social_account_ids: [account.id], template: 'New: {title}' })).body;
+      const queued = (await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ action: 'queue', social_account_ids: [account.id] })).body;
       await client.patch(`/api/v1/social-accounts/${account.id}/schedule`).send({ posting_schedule: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, time: '12:00' })) });
 
       addEpisode('ep5');
       addEpisode('ep6', { ago: 10 * 24 * HOUR }); // published ten days ago: stored, never shared
-      await client.post(`/api/feeds/${feed.id}/refresh`);
+      await client.post(`/api/v1/feeds/${feed.id}/refresh`);
 
       const nowPosts = (await pool.query('SELECT * FROM posts WHERE feed_rule_id = $1', [now.id])).rows;
       expect(nowPosts).toHaveLength(1);
@@ -383,10 +383,10 @@ describe('feeds API', () => {
 
     it('falls back to a draft when queueing but the channel has no schedule, and skips disabled rules', async () => {
       const { client, feed, account } = await setup();
-      const queued = (await client.post(`/api/feeds/${feed.id}/rules`).send({ action: 'queue', social_account_ids: [account.id] })).body;
-      await client.post(`/api/feeds/${feed.id}/rules`).send({ active: false, social_account_ids: [account.id] });
+      const queued = (await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ action: 'queue', social_account_ids: [account.id] })).body;
+      await client.post(`/api/v1/feeds/${feed.id}/rules`).send({ active: false, social_account_ids: [account.id] });
       addEpisode('ep7');
-      await client.post(`/api/feeds/${feed.id}/refresh`);
+      await client.post(`/api/v1/feeds/${feed.id}/refresh`);
       const rows = (await pool.query('SELECT status FROM posts WHERE feed_item_id IS NOT NULL')).rows;
       expect(rows).toEqual([{ status: 'draft' }]);
       expect(queued.id).toBeTruthy();
@@ -400,7 +400,7 @@ describe('feeds API', () => {
       expect(await refreshDueFeeds()).toMatchObject({ checked: 1, added: 1, failed: 0 });
       expect(await refreshDueFeeds()).toMatchObject({ checked: 0 }); // just checked
 
-      await client.patch(`/api/feeds/${feed.id}`).send({ active: false });
+      await client.patch(`/api/v1/feeds/${feed.id}`).send({ active: false });
       await pool.query("UPDATE feeds SET last_checked_at = now() - interval '2 hours' WHERE id = $1", [feed.id]);
       expect(await refreshDueFeeds()).toMatchObject({ checked: 0 });
       const { rows } = await pool.query('SELECT * FROM feeds WHERE id = $1', [feed.id]);

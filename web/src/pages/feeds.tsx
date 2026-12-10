@@ -29,7 +29,7 @@ function FeedList({ feeds, selected, onSelect }: { feeds: Feed[]; selected: numb
   const total = feeds.reduce((n, f) => n + f.item_count, 0);
   const row = 'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-accent data-[active=true]:bg-accent data-[active=true]:font-medium';
   return (
-    <nav aria-label="Feeds" className="grid gap-0.5">
+    <nav aria-label="Feeds" className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
       <button type="button" className={row} data-active={selected === null} aria-current={selected === null ? 'page' : undefined} onClick={() => onSelect(null)}>
         <span className="flex size-5 items-center justify-center rounded-sm bg-primary text-primary-foreground">
           <RssIcon className="size-3" />
@@ -42,7 +42,9 @@ function FeedList({ feeds, selected, onSelect }: { feeds: Feed[]; selected: numb
         return (
           <button key={f.id} type="button" className={row} data-active={selected === f.id} aria-current={selected === f.id ? 'page' : undefined} onClick={() => onSelect(f.id)}>
             <FeedIcon src={f.favicon_url} className="size-5" />
-            <span className={cn('min-w-0 flex-1 truncate', status.tone !== 'ok' && 'text-muted-foreground')}>{f.display_name}</span>
+            <span className={cn('min-w-0 flex-1 truncate', status.tone !== 'ok' && 'text-muted-foreground')} title={f.display_name}>
+              {f.display_name}
+            </span>
             {status.tone === 'warn' && <span className="size-2 shrink-0 rounded-full bg-warning" title={f.last_error ?? status.label} />}
             {f.rule_count > 0 && <ZapIcon className="size-3.5 shrink-0 text-primary" aria-label="Has auto-share rules" />}
             <span className="text-xs text-muted-foreground tabular-nums">{f.item_count}</span>
@@ -58,7 +60,7 @@ function FeedHeader({ feed, canEdit, onSettings, onRemoved }: { feed: Feed; canE
   const confirm = useConfirm();
   const status = feedStatus(feed);
   const refresh = useMutation({
-    mutationFn: () => api<{ ok: boolean; added: number; shared?: number; error?: string }>(`/api/feeds/${feed.id}/refresh`, { method: 'POST' }),
+    mutationFn: () => api<{ ok: boolean; added: number; shared?: number; error?: string }>(`/api/v1/feeds/${feed.id}/refresh`, { method: 'POST' }),
     onSuccess: (r) => {
       if (!r.ok) toast.error(r.error ?? 'Could not read that feed.');
       else if (r.added === 0) toast.success('Nothing new.');
@@ -71,7 +73,7 @@ function FeedHeader({ feed, canEdit, onSettings, onRemoved }: { feed: Feed; canE
   const remove = async () => {
     if (!(await confirm(`${feed.display_name} and its saved articles are removed. Posts already made from them stay.`, { title: 'Stop following this feed?', confirmText: 'Stop following', destructive: true }))) return;
     try {
-      await api(`/api/feeds/${feed.id}`, { method: 'DELETE' });
+      await api(`/api/v1/feeds/${feed.id}`, { method: 'DELETE' });
       toast.success('Feed removed.');
       qc.invalidateQueries({ queryKey: FEEDS_KEY });
       qc.invalidateQueries({ queryKey: ['feed-items'] });
@@ -134,21 +136,21 @@ function RulesCard({ feed, canManage }: { feed: Feed; canManage: boolean }) {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: accounts = [] } = useSocialAccounts();
-  const { data: rules, isPending } = useQuery({ queryKey: ['feed-rules', feed.id], queryFn: () => api<FeedRule[]>(`/api/feeds/${feed.id}/rules`) });
+  const { data: rules, isPending } = useQuery({ queryKey: ['feed-rules', feed.id], queryFn: () => api<FeedRule[]>(`/api/v1/feeds/${feed.id}/rules`) });
   const [editing, setEditing] = useState<FeedRule | 'new' | null>(null);
   const changed = () => {
     qc.invalidateQueries({ queryKey: ['feed-rules', feed.id] });
     qc.invalidateQueries({ queryKey: FEEDS_KEY });
   };
   const toggle = useMutation({
-    mutationFn: (rule: FeedRule) => api<FeedRule>(`/api/feeds/rules/${rule.id}`, { method: 'PATCH', json: { active: !rule.active } }),
+    mutationFn: (rule: FeedRule) => api<FeedRule>(`/api/v1/feeds/rules/${rule.id}`, { method: 'PATCH', json: { active: !rule.active } }),
     onSuccess: changed,
     onError: (err) => toast.error(errorMessage(err)),
   });
   const remove = async (rule: FeedRule) => {
     if (!(await confirm('New articles will no longer be shared by this rule. Posts it already made stay.', { title: 'Delete this rule?', confirmText: 'Delete', destructive: true }))) return;
     try {
-      await api(`/api/feeds/rules/${rule.id}`, { method: 'DELETE' });
+      await api(`/api/v1/feeds/rules/${rule.id}`, { method: 'DELETE' });
       changed();
     } catch (err) {
       toast.error(errorMessage(err));
@@ -308,7 +310,7 @@ export default function FeedsPage() {
               ))}
             </NativeSelect>
           </div>
-          <aside className="hidden self-start lg:sticky lg:top-4 lg:block">
+          <aside className="hidden min-w-0 self-start lg:sticky lg:top-4 lg:block lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">
             <FeedList feeds={feeds} selected={selected?.id ?? null} onSelect={select} />
           </aside>
 

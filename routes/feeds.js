@@ -8,7 +8,8 @@ import { logProductEvent } from '../lib/activityLog.js';
 import { createFeed, discoverFeed, faviconUrl, FeedError, refreshFeed, removeFeedFiles } from '../lib/feeds.js';
 
 // Feeds the team follows (lib/feeds.js). Feeds, items and rules are the team's, not per user.
-// app.js: reads for everyone, adding/changing/removing feeds and refreshing needs an editor
+// Mounted at /api/v1/feeds (app.js), so API tokens, OAuth connectors and the MCP tools reach it as well as the
+// web app: reads for everyone, adding/changing/removing feeds and refreshing needs an editor
 // (writesNeed('editor')), and auto-share rules need a manager, since they publish on their own.
 const router = Router();
 
@@ -43,6 +44,10 @@ const itemsQuery = z.object({
   q: z.string().trim().max(100).optional(),
   tag: z.string().trim().max(40).optional(),
   shared: z.enum(['yes', 'no']).optional(),
+  // Polling: only articles that arrived after this one (oldest first, so a caller can walk forward
+  // and remember the last id), or published since a time.
+  after_id: z.coerce.number().int().min(0).optional(),
+  since: z.string().datetime().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   offset: z.coerce.number().int().min(0).max(10000).default(0),
 });
@@ -137,7 +142,7 @@ router.get(
   '/items',
   validate(itemsQuery, 'query'),
   asyncHandler(async (req, res) => {
-    const { feed, q, tag, shared, limit, offset } = res.locals.query;
+    const { feed, q, tag, shared, after_id, since, limit, offset } = res.locals.query;
     const where = [];
     const params = [];
     if (feed) {
@@ -152,6 +157,14 @@ router.get(
       params.push(tag.toLowerCase());
       where.push(`($${params.length} = ANY(f.tags) OR EXISTS (SELECT 1 FROM unnest(i.categories) c WHERE lower(c) = $${params.length}))`);
     }
+    if (after_id !== undefined) {
+      params.push(after_id);
+      where.push(`i.id > $${params.length}`);
+    }
+    if (since) {
+      params.push(since);
+      where.push(`i.published_at >= $${params.length}`);
+    }
     if (shared === 'yes') where.push('EXISTS (SELECT 1 FROM posts p WHERE p.feed_item_id = i.id)');
     if (shared === 'no') where.push('NOT EXISTS (SELECT 1 FROM posts p WHERE p.feed_item_id = i.id)');
     params.push(limit + 1, offset);
@@ -160,7 +173,7 @@ router.get(
          (SELECT count(*) FROM posts p WHERE p.feed_item_id = i.id) AS post_count
        FROM feed_items i JOIN feeds f ON f.id = i.feed_id
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY i.published_at DESC, i.id DESC
+       ORDER BY ${after_id !== undefined ? 'i.id ASC' : 'i.published_at DESC, i.id DESC'}
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
@@ -181,6 +194,8 @@ router.get(
         post_count: Number(r.post_count),
       })),
       has_more: rows.length > limit,
+      // The cursor for the next poll: pass it back as after_id (null when nothing came back).
+      last_id: rows.length ? Number(rows[Math.min(rows.length, limit) - 1].id) : null,
     });
   })
 );

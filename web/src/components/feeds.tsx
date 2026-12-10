@@ -37,12 +37,20 @@ export function ItemCard({ item, showFeed, canShare, onShare }: { item: FeedItem
   const thumb = item.image_url && !thumbBroken ? item.image_url : null;
   return (
     <article className="flex gap-3 rounded-lg border bg-card p-3 text-card-foreground sm:gap-4 sm:p-4">
-      {thumb && (
-        <a href={item.url ?? undefined} target="_blank" rel="noreferrer noopener" className="shrink-0" tabIndex={-1} aria-hidden="true">
-          {/* Remote pictures never get our address (the CSP allows https images). */}
-          <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setThumbBroken(true)} className="size-20 rounded-md bg-muted object-cover sm:h-24 sm:w-36" />
-        </a>
-      )}
+      {/* Every card gets the same tile, so the text lines up whether or not the article has a picture:
+          the site's icon sits behind the picture and shows when there is none, while it loads, or when it fails. */}
+      <a
+        href={item.url ?? undefined}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted sm:h-24 sm:w-36"
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        <FeedIcon src={item.feed_favicon_url} className="size-8 opacity-70 sm:size-10" />
+        {/* Remote pictures never get our address (the CSP allows https images). */}
+        {thumb && <img src={thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setThumbBroken(true)} className="absolute inset-0 size-full object-cover" />}
+      </a>
       <div className="grid min-w-0 flex-1 content-start gap-1.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {showFeed && (
@@ -84,9 +92,9 @@ export function ItemCard({ item, showFeed, canShare, onShare }: { item: FeedItem
           ))}
           <span className="ml-auto flex gap-1.5">
             {item.url && (
-              <Button asChild variant="ghost" size="sm">
-                <a href={item.url} target="_blank" rel="noreferrer noopener">
-                  <ExternalLinkIcon /> Open
+              <Button asChild variant="ghost" size="icon" className="size-8">
+                <a href={item.url} target="_blank" rel="noreferrer noopener" aria-label="Open the article" title="Open the article">
+                  <ExternalLinkIcon />
                 </a>
               </Button>
             )}
@@ -121,7 +129,7 @@ export function AddFeedDialog({ onClose, onAdded }: { onClose: () => void; onAdd
   const [tags, setTags] = useState('');
   const [every, setEvery] = useState(60);
   const add = useMutation({
-    mutationFn: () => api<Feed>('/api/feeds', { method: 'POST', json: { url: url.trim(), tags: splitList(tags), check_every_minutes: every } }),
+    mutationFn: () => api<Feed>('/api/v1/feeds', { method: 'POST', json: { url: url.trim(), tags: splitList(tags), check_every_minutes: every } }),
     onSuccess: (feed) => {
       qc.invalidateQueries({ queryKey: FEEDS_KEY });
       qc.invalidateQueries({ queryKey: ['feed-items'] });
@@ -179,7 +187,7 @@ export function FeedSettingsDialog({ feed, onClose }: { feed: Feed; onClose: () 
   const [every, setEvery] = useState(feed.check_every_minutes);
   const [active, setActive] = useState(feed.active);
   const save = useMutation({
-    mutationFn: () => api<Feed>(`/api/feeds/${feed.id}`, { method: 'PATCH', json: { name: name.trim() || null, tags: splitList(tags), check_every_minutes: every, active } }),
+    mutationFn: () => api<Feed>(`/api/v1/feeds/${feed.id}`, { method: 'PATCH', json: { name: name.trim() || null, tags: splitList(tags), check_every_minutes: every, active } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: FEEDS_KEY });
       qc.invalidateQueries({ queryKey: ['feed-items'] });
@@ -246,7 +254,7 @@ export function RuleDialog({ feed, rule, accounts, onClose }: { feed: Feed; rule
   const save = useMutation({
     mutationFn: () => {
       const json = { name: name.trim(), keywords: splitList(keywords), exclude_keywords: splitList(exclude), social_account_ids: picked, action, template: template.trim() || DEFAULT_TEMPLATE };
-      return rule ? api<FeedRule>(`/api/feeds/rules/${rule.id}`, { method: 'PATCH', json }) : api<FeedRule>(`/api/feeds/${feed.id}/rules`, { method: 'POST', json });
+      return rule ? api<FeedRule>(`/api/v1/feeds/rules/${rule.id}`, { method: 'PATCH', json }) : api<FeedRule>(`/api/v1/feeds/${feed.id}/rules`, { method: 'POST', json });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['feed-rules', feed.id] });

@@ -77,7 +77,7 @@ export const ACTION_LABELS: Record<RuleAction, string> = {
 };
 
 export function useFeeds() {
-  return useQuery({ queryKey: FEEDS_KEY, queryFn: () => api<Feed[]>('/api/feeds') });
+  return useQuery({ queryKey: FEEDS_KEY, queryFn: () => api<Feed[]>('/api/v1/feeds') });
 }
 
 export type ItemFilters = { feed: number | null; q: string; tag: string; unshared: boolean };
@@ -88,7 +88,7 @@ export function itemsPath(filters: ItemFilters, limit: number) {
   if (filters.q.trim()) p.set('q', filters.q.trim());
   if (filters.tag) p.set('tag', filters.tag);
   if (filters.unshared) p.set('shared', 'no');
-  return `/api/feeds/items?${p}`;
+  return `/api/v1/feeds/items?${p}`;
 }
 
 /** "a, b ,c" -> ['a', 'b', 'c'] (blank pieces dropped, repeats ignoring case dropped). */

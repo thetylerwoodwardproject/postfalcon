@@ -308,7 +308,7 @@ app.use('/api/v1/posting-slots', requireAuth, apiLimiter, postingSlotsRouter);
 app.use('/api/v1/analytics', requireAuth, apiLimiter, postAnalyticsRouter);
 app.use('/api/v1/webhooks', requireAuth, apiLimiter, writesNeed('manager'), webhooksRouter);
 // Feeds (RSS/Atom): everyone reads; editors add and refresh them; auto-share rules need a manager (routes/feeds.js).
-app.use('/api/feeds', requireAuth, writesNeed('editor'), feedsRouter);
+app.use('/api/v1/feeds', requireAuth, apiLimiter, writesNeed('editor'), feedsRouter);
 // Session only, like the admin console (checked before any Bearer token is looked at): team
 // management isn't part of the API surface.
 const sessionOnly = (req, res, next) => (req.isAuthenticated() ? next() : res.status(401).json({ error: 'not authenticated' }));

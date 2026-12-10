@@ -17,8 +17,8 @@ describe('shareText', () => {
 
 describe('itemsPath', () => {
   it('only sends the filters that are set', () => {
-    expect(itemsPath({ feed: null, q: '', tag: '', unshared: false }, 30)).toBe('/api/feeds/items?limit=30');
-    expect(itemsPath({ feed: 4, q: ' synth ', tag: 'gear', unshared: true }, 60)).toBe('/api/feeds/items?limit=60&feed=4&q=synth&tag=gear&shared=no');
+    expect(itemsPath({ feed: null, q: '', tag: '', unshared: false }, 30)).toBe('/api/v1/feeds/items?limit=30');
+    expect(itemsPath({ feed: 4, q: ' synth ', tag: 'gear', unshared: true }, 60)).toBe('/api/v1/feeds/items?limit=60&feed=4&q=synth&tag=gear&shared=no');
   });
 });
 
