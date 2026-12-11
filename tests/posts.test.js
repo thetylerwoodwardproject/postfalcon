@@ -451,6 +451,50 @@ describe('duplicating a post', () => {
     expect(res.body.posted_at).toBeNull();
   });
 
+  it('can make drafts on other channels, whatever their platform', async () => {
+    const client = await loginNewUser();
+    const a = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
+    const b = await client.post('/api/v1/social-accounts').send({ platform: 'mastodon', display_name: '@b' });
+    const original = await client
+      .post('/api/v1/posts')
+      .field('social_account_id', String(a.body.id))
+      .field('content', 'spread it')
+      .attach('media', Buffer.from('img-bytes'), 'pic.jpg', { contentType: 'image/jpeg' });
+
+    const res = await client.post(`/api/v1/posts/${original.body.id}/duplicate`).send({ social_account_ids: [b.body.id, a.body.id] });
+    expect(res.status).toBe(201);
+    expect(res.body.posts).toHaveLength(2);
+    expect(res.body.posts.map((p) => p.social_account_id)).toEqual([b.body.id, a.body.id]);
+    expect(res.body.posts.every((p) => p.status === 'draft' && p.content === 'spread it')).toBe(true);
+    expect(new Set(res.body.posts.map((p) => p.crosspost_group_id)).size).toBe(1);
+    expect(res.body.crosspost_group_id).toBe(res.body.posts[0].crosspost_group_id);
+    const urls = res.body.posts.map((p) => p.media[0].url);
+    expect(new Set([...urls, original.body.media[0].url]).size).toBe(3);
+
+    // One other channel answers with the bare post, like creating a post does.
+    const single = await client.post(`/api/v1/posts/${original.body.id}/duplicate`).send({ social_account_ids: [b.body.id] });
+    expect(single.status).toBe(201);
+    expect(single.body.social_account_id).toBe(b.body.id);
+    expect(single.body.crosspost_group_id).toBeNull();
+  });
+
+  it('only carries platform options to the matching platform, and rejects unknown channels', async () => {
+    const client = await loginNewUser();
+    const yt = await client.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
+    const other = await client.post('/api/v1/social-accounts').send({ platform: 'mastodon', display_name: '@b' });
+    const { rows } = await pool.query(
+      `INSERT INTO posts (user_id, social_account_id, content, status, platform_options)
+       VALUES ((SELECT id FROM users ORDER BY id DESC LIMIT 1), $1, 'opts', 'draft', $2) RETURNING id`,
+      [yt.body.id, { youtube: { title: 'Hi' } }]
+    );
+    const res = await client.post(`/api/v1/posts/${rows[0].id}/duplicate`).send({ social_account_ids: [other.body.id] });
+    expect(res.status).toBe(201);
+    expect(res.body.platform_options).toEqual({});
+
+    const bad = await client.post(`/api/v1/posts/${rows[0].id}/duplicate`).send({ social_account_ids: [other.body.id, 999999] });
+    expect(bad.status).toBe(400);
+  });
+
   it('404s for a missing post and requires auth', async () => {
     const client = await loginNewUser();
     expect((await client.post('/api/v1/posts/999999/duplicate')).status).toBe(404);

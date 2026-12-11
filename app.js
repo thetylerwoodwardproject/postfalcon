@@ -50,6 +50,7 @@ import adminRouter from './routes/admin.js';
 import teamRouter from './routes/team.js';
 import webhooksRouter from './routes/webhooks.js';
 import feedsRouter from './routes/feeds.js';
+import mediaLibraryRouter from './routes/mediaLibrary.js';
 import { requireAuth, requireAdmin, requireRole, writesNeed } from './middleware/auth.js';
 import { webAppAssets } from './lib/webApp.js';
 import appRouter from './routes/app.js';
@@ -306,6 +307,8 @@ app.use('/api/v1/posts', requireAuth, apiLimiter, writesNeed('editor'), postsRou
 // Read only (any role): where a channel's posting-schedule slots fall in a date range.
 app.use('/api/v1/posting-slots', requireAuth, apiLimiter, postingSlotsRouter);
 app.use('/api/v1/analytics', requireAuth, apiLimiter, postAnalyticsRouter);
+// The media library: everyone reads; editors upload, rename and delete (routes/mediaLibrary.js).
+app.use('/api/v1/media-library', requireAuth, apiLimiter, writesNeed('editor'), mediaLibraryRouter);
 app.use('/api/v1/webhooks', requireAuth, apiLimiter, writesNeed('manager'), webhooksRouter);
 // Feeds (RSS/Atom): everyone reads; editors add and refresh them; auto-share rules need a manager (routes/feeds.js).
 app.use('/api/v1/feeds', requireAuth, apiLimiter, writesNeed('editor'), feedsRouter);

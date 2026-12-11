@@ -10,6 +10,7 @@ import { storeUploadedFiles, copyMedia, deleteMedia, mediaUrl } from '../lib/sto
 import { downloadAllMedia, discardStagedFiles } from '../lib/remoteMedia.js';
 import { logProductEvent } from '../lib/activityLog.js';
 import { cloneMedia } from '../lib/postMedia.js';
+import { addFilesToLibrary, copyLibraryItems } from '../lib/mediaLibrary.js';
 import { readInstanceSettings, resolveSettings } from '../lib/instanceSettings.js';
 import { nextFreeSlot, takenSlots } from '../lib/postingSchedule.js';
 
@@ -57,6 +58,22 @@ const mediaUrls = z
     }
     return [v];
   }, z.array(z.string().url().max(2000)).max(MAX_MEDIA_PER_POST))
+  .optional();
+
+// library_media_ids: items from the media library (lib/mediaLibrary.js) to attach, each as its own
+// copy. A JSON array, a repeated multipart field, or a single id. Attached after files and links.
+const libraryMediaIds = z
+  .preprocess((v) => {
+    if (typeof v !== 'string') return v;
+    if (v.trim().startsWith('[')) {
+      try {
+        return JSON.parse(v);
+      } catch {
+        return v;
+      }
+    }
+    return [v];
+  }, z.array(z.coerce.number().int().positive()).max(MAX_MEDIA_PER_POST))
   .optional();
 
 // Per-platform post settings arrive as a JSON string in multipart creates, or as an object
@@ -136,6 +153,7 @@ const createPostSchema = z
     repeat_until: z.string().datetime().optional().refine(futureDateRefinement, futureDateMessage),
     alt_texts: z.string().optional(),
     media_urls: mediaUrls,
+    library_media_ids: libraryMediaIds,
     publish_now: publishNow,
     // true = take each channel's next free posting-schedule slot (Settings -> Accounts -> posting schedule)
     queue: publishNow,
@@ -183,6 +201,12 @@ const updatePostSchema = z
 const addMediaSchema = z.object({
   alt_texts: z.string().optional(),
   media_urls: mediaUrls,
+  library_media_ids: libraryMediaIds,
+});
+
+// Where a duplicate goes: the same channel when none are named, else a draft on each one named.
+const duplicatePostSchema = z.object({
+  social_account_ids: accountIds,
 });
 
 const updateMediaSchema = z.object({
@@ -289,11 +313,13 @@ router.get(
   })
 );
 
-// Duplicate a post (any status) as a new draft on the same channel: same text, platform options
-// and its own copies of the media. Schedule, repeat settings, status history and metrics are not
-// carried over; a cross-posted post duplicates only this channel's post.
+// Duplicate a post (any status) as a new draft: same text, platform options and its own copies of
+// the media. By default it lands on the same channel; `social_account_ids` puts a draft on each of
+// those channels instead (any platform, not just the original's). Schedule, repeat settings, status
+// history and metrics are not carried over; a cross-posted post duplicates only this channel's post.
 router.post(
   '/:id/duplicate',
+  validate(duplicatePostSchema),
   asyncHandler(async (req, res) => {
     const id = parseId(req, res);
     if (id === null) return;
@@ -303,21 +329,45 @@ router.post(
     );
     if (rows.length === 0) return res.status(404).json({ error: 'not found' });
     const src = rows[0];
-    const created = await pool.query(
-      `INSERT INTO posts (user_id, social_account_id, content, status, platform_options)
-       VALUES ($1, $2, $3, 'draft', $4)
-       RETURNING *`,
-      [req.user.id, src.social_account_id, src.content, src.platform_options ?? {}]
-    );
-    await cloneMedia(id, created.rows[0].id);
+
+    const requested = [...new Set(req.body.social_account_ids ?? [src.social_account_id])];
+    const { rows: targets } = await pool.query('SELECT id, platform FROM social_accounts WHERE id = ANY($1)', [requested]);
+    const known = new Map(targets.map((t) => [Number(t.id), t.platform]));
+    const targetIds = requested.filter((t) => known.has(Number(t)));
+    if (targetIds.length === 0 || (req.body.social_account_ids && targetIds.length !== requested.length)) {
+      return res.status(400).json({ error: 'invalid social_account_ids' });
+    }
+
+    const groupId = targetIds.length > 1 ? crypto.randomUUID() : null;
+    const created = [];
+    for (const accId of targetIds) {
+      // The same channel keeps every setting. Another channel gets only its own platform's, since
+      // they're stored per platform.
+      const platform = known.get(Number(accId));
+      const options =
+        Number(accId) === Number(src.social_account_id)
+          ? (src.platform_options ?? {})
+          : src.platform_options?.[platform]
+            ? { [platform]: src.platform_options[platform] }
+            : {};
+      const { rows: inserted } = await pool.query(
+        `INSERT INTO posts (user_id, social_account_id, content, status, platform_options, crosspost_group_id)
+         VALUES ($1, $2, $3, 'draft', $4, $5)
+         RETURNING *`,
+        [req.user.id, accId, src.content, options, groupId]
+      );
+      await cloneMedia(id, inserted[0].id);
+      created.push(inserted[0]);
+    }
     await logProductEvent(req.user.id, 'post_created', {
-      postId: created.rows[0].id,
+      postId: created[0].id,
       status: 'draft',
-      channels: 1,
+      channels: created.length,
       duplicatedFrom: id,
     }).catch((err) => req.log.error({ err }, 'failed to record product event'));
-    const [post] = await attachMedia(created.rows);
-    res.status(201).json(post);
+    const full = await attachMedia(created);
+    if (groupId) return res.status(201).json({ crosspost_group_id: groupId, posts: full });
+    res.status(201).json(full[0]);
   })
 );
 
@@ -335,6 +385,7 @@ router.post(
       repeat_until,
       alt_texts,
       media_urls,
+      library_media_ids,
       queue,
       feed_item_id,
     } = req.body;
@@ -373,7 +424,7 @@ router.post(
       }
     }
 
-    if (uploaded.length + (media_urls?.length ?? 0) > MAX_MEDIA_PER_POST) {
+    if (uploaded.length + (media_urls?.length ?? 0) + (library_media_ids?.length ?? 0) > MAX_MEDIA_PER_POST) {
       return reject(400, { error: `A post can have up to ${MAX_MEDIA_PER_POST} media files.` });
     }
 
@@ -419,12 +470,24 @@ router.post(
       throw err;
     }
     await storeUploadedFiles(files);
-    const baseMedia = files.map((file, i) => ({
-      url: mediaUrl(file.filename),
-      media_type: mediaTypeOf(file),
-      alt_text: cleanAltText(altTextList[i]),
-      position: i,
-    }));
+    // Library items come after the files and links, each as a fresh copy for this post.
+    let fromLibrary;
+    try {
+      fromLibrary = await copyLibraryItems(library_media_ids ?? [], altTextList.slice(files.length).map(cleanAltText));
+    } catch (err) {
+      await Promise.all(files.map((f) => deleteMedia(f.filename)));
+      throw err;
+    }
+    const baseMedia = [
+      ...files.map((file, i) => ({
+        url: mediaUrl(file.filename),
+        media_type: mediaTypeOf(file),
+        alt_text: cleanAltText(altTextList[i]),
+      })),
+      ...fromLibrary,
+    ].map((m, position) => ({ url: m.url, media_type: m.media_type, alt_text: m.alt_text, position }));
+    // New uploads are kept in the media library too, for later posts.
+    await addFilesToLibrary(req.user.id, files, files.map((_, i) => cleanAltText(altTextList[i])));
 
     const created = [];
     for (let n = 0; n < targetIds.length; n++) {
@@ -449,7 +512,7 @@ router.post(
       postId: created[0].id,
       status,
       channels: targetIds.length,
-      hasMedia: files.length > 0,
+      hasMedia: baseMedia.length > 0,
       repeating: Boolean(repeat_interval),
       queued: Boolean(queue),
     }).catch((err) => req.log.error({ err }, 'failed to record product event'));
@@ -548,9 +611,10 @@ router.post(
     if (!post) return discardStagedFiles(uploaded);
 
     const urls = req.body.media_urls ?? [];
-    const adding = uploaded.length + urls.length;
+    const libraryIds = req.body.library_media_ids ?? [];
+    const adding = uploaded.length + urls.length + libraryIds.length;
     if (adding === 0) {
-      return res.status(400).json({ error: 'Attach a file as `media` or give `media_urls`.' });
+      return res.status(400).json({ error: 'Attach a file as `media`, or give `media_urls` or `library_media_ids`.' });
     }
     const { rows: existing } = await pool.query(
       'SELECT count(*)::int AS n, coalesce(max(position), -1)::int AS last FROM post_media WHERE post_id = $1',
@@ -573,10 +637,22 @@ router.post(
     await storeUploadedFiles(files);
 
     const altTextList = parseAltTexts(req.body.alt_texts);
-    for (let i = 0; i < files.length; i++) {
+    let fromLibrary;
+    try {
+      fromLibrary = await copyLibraryItems(libraryIds, altTextList.slice(files.length).map(cleanAltText));
+    } catch (err) {
+      await Promise.all(files.map((f) => deleteMedia(f.filename)));
+      throw err;
+    }
+    await addFilesToLibrary(req.user.id, files, files.map((_, i) => cleanAltText(altTextList[i])));
+    const attach = [
+      ...files.map((f, i) => ({ url: mediaUrl(f.filename), media_type: mediaTypeOf(f), alt_text: cleanAltText(altTextList[i]) })),
+      ...fromLibrary,
+    ];
+    for (let i = 0; i < attach.length; i++) {
       await pool.query(
         'INSERT INTO post_media (post_id, url, media_type, alt_text, position) VALUES ($1, $2, $3, $4, $5)',
-        [id, mediaUrl(files[i].filename), mediaTypeOf(files[i]), cleanAltText(altTextList[i]), existing[0].last + 1 + i]
+        [id, attach[i].url, attach[i].media_type, attach[i].alt_text, existing[0].last + 1 + i]
       );
     }
     res.status(201).json(await fullPost(id));

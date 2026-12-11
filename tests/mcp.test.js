@@ -63,6 +63,7 @@ const ALL_TOOLS = [
   'list_feed_items',
   'list_feed_rules',
   'list_feeds',
+  'list_media_library',
   'list_posts',
   'refresh_feed',
   'save_feed_rule',
@@ -151,6 +152,37 @@ describe('mcp server', () => {
 
       const afterDelete = toolJson(await client.callTool({ name: 'list_posts', arguments: {} }));
       expect(afterDelete).toHaveLength(0);
+    } finally {
+      await client.close();
+    }
+  }, 20000);
+
+  it('reuses library media and duplicates a post onto another channel', async () => {
+    const { agent, token } = await createUserWithToken('mcp-library@example.com');
+    const a = await agent.post('/api/v1/social-accounts').send({ platform: 'twitter', display_name: '@a' });
+    const b = await agent.post('/api/v1/social-accounts').send({ platform: 'mastodon', display_name: '@b' });
+    const up = await agent
+      .post('/api/v1/media-library')
+      .attach('media', Buffer.from('img'), 'pic.jpg', { contentType: 'image/jpeg' });
+    const client = await connectMcpClient(token);
+    try {
+      const library = toolJson(await client.callTool({ name: 'list_media_library', arguments: { type: 'image' } }));
+      expect(library.items.map((i) => i.name)).toEqual(['pic.jpg']);
+
+      const post = toolJson(
+        await client.callTool({
+          name: 'create_post',
+          arguments: { social_account_id: String(a.body.id), content: 'with library media', media: [{ library_id: up.body.items[0].id, alt_text: 'a pic' }] },
+        })
+      );
+      expect(post.media).toHaveLength(1);
+      expect(post.media[0].alt_text).toBe('a pic');
+
+      const copies = toolJson(
+        await client.callTool({ name: 'duplicate_post', arguments: { post_id: String(post.id), social_account_ids: [String(b.body.id)] } })
+      );
+      expect(copies.social_account_id).toBe(String(b.body.id));
+      expect(copies.media).toHaveLength(1);
     } finally {
       await client.close();
     }

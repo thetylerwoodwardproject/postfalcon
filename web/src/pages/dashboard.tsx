@@ -16,6 +16,7 @@ import { connectionIssue } from '@/lib/platforms';
 import { expandOccurrences } from '@/lib/recurrence';
 import { moveProblem } from '@/lib/schedule';
 import { RescheduleDialog } from '@/components/reschedule-dialog';
+import { DuplicateDialog } from '@/components/duplicate-dialog';
 import { FailedPostDialog } from '@/components/failed-post-dialog';
 import { ONBOARDING_KEY, platformName, postsQuery, readablePostError, refreshDashboard, type Post, type PostStatus } from '@/lib/posts';
 import { usePostingSlots } from '@/lib/slots';
@@ -411,6 +412,7 @@ export default function DashboardPage() {
   // The dates the calendar is showing, so repeating posts can be drawn across them.
   const [range, setRange] = useState<{ start: Date; end: Date } | null>(null);
   const [composer, setComposer] = useState<ComposerState | null>(null);
+  const [duplicating, setDuplicating] = useState<Post | null>(null);
   // The scheduled post whose Reschedule card is open.
   const [quick, setQuick] = useState<Post | null>(null);
   // The failed post whose card is open.
@@ -644,16 +646,18 @@ export default function DashboardPage() {
     }
   };
 
-  // Copies a post (any status) into a new draft, with its own media, and opens it to edit.
-  const duplicate = async (post: Post) => {
-    try {
-      const copy = await api<Post>(`/api/v1/posts/${post.id}/duplicate`, { method: 'POST' });
-      refreshDashboard(qc);
+  // Duplicating asks which channels to make drafts on (any, not only the original's). One draft
+  // opens in the composer; several are just listed on the calendar's drafts.
+  const duplicate = async (post: Post) => setDuplicating(post);
+  const duplicated = (copies: Post[]) => {
+    setDuplicating(null);
+    refreshDashboard(qc);
+    if (copies.length === 1) {
       toast.success('Draft created from a copy of the post.');
-      openEdit(copy);
-    } catch (err) {
-      toast.error(errorMessage(err));
-      throw err;
+      openEdit(copies[0]);
+    } else {
+      setComposer(null);
+      toast.success(`${copies.length} drafts created from a copy of the post.`);
     }
   };
   const duplicateQuietly = (post: Post) => void duplicate(post).catch(() => {});
@@ -1036,6 +1040,7 @@ export default function DashboardPage() {
         />
       )}
 
+      {duplicating && <DuplicateDialog post={duplicating} accounts={accounts} onClose={() => setDuplicating(null)} onDone={duplicated} />}
       {composer && (
         <Composer
           key={composer.key}
