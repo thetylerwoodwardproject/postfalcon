@@ -11,8 +11,10 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVerticalIcon, ImagePlusIcon, LinkIcon, TriangleAlertIcon, Undo2Icon, XIcon } from 'lucide-react';
+import { GripVerticalIcon, ImagePlusIcon, LibraryIcon, LinkIcon, TriangleAlertIcon, Undo2Icon, XIcon } from 'lucide-react';
 import type { PostMedia } from '@/lib/posts';
+import type { LibraryMedia } from '@/lib/media-library';
+import { MediaPicker } from '@/components/media-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -27,27 +29,35 @@ export const MAX_MEDIA = 10;
 export type SavedItem = { key: string; kind: 'saved'; media: PostMedia; altText: string };
 export type FileItem = { key: string; kind: 'file'; file: File; previewUrl: string; altText: string; duration: number | null };
 export type LinkItem = { key: string; kind: 'link'; url: string; altText: string; video: boolean };
-export type MediaItem = SavedItem | FileItem | LinkItem;
-export type NewItem = FileItem | LinkItem;
+/** A photo or video picked from the media library; the server copies it onto the post when saved. */
+export type LibraryItem = { key: string; kind: 'library'; media: LibraryMedia; altText: string };
+export type MediaItem = SavedItem | FileItem | LinkItem | LibraryItem;
+export type NewItem = FileItem | LinkItem | LibraryItem;
 
 /** Upload progress per item key: 0 to 1 for a file, 'fetch' while the server downloads a link. */
 export type UploadProgress = Record<string, number | 'fetch'>;
 
 export const savedItem = (media: PostMedia, altText = media.alt_text ?? ''): SavedItem => ({ key: `s${media.id}`, kind: 'saved', media, altText });
 
+export const libraryItem = (media: LibraryMedia): LibraryItem => ({ key: `l${media.id}-${crypto.randomUUID()}`, kind: 'library', media, altText: media.alt_text ?? '' });
+
 export function isVideo(item: MediaItem) {
-  if (item.kind === 'saved') return item.media.media_type === 'video';
+  if (item.kind === 'saved' || item.kind === 'library') return item.media.media_type === 'video';
   if (item.kind === 'file') return item.file.type.startsWith('video/');
   return item.video;
 }
 
 export function itemUrl(item: MediaItem) {
-  return item.kind === 'saved' ? item.media.url : item.kind === 'file' ? item.previewUrl : item.url;
+  return item.kind === 'file' ? item.previewUrl : item.kind === 'link' ? item.url : item.media.url;
 }
 
-/** The server stores a request's files first, then its links, so that's the order new ids come back in. */
+/** The server stores a request's files first, then its links, then library items: the order new ids come back in. */
 export function newItemsInUploadOrder(items: MediaItem[]): NewItem[] {
-  return [...items.filter((m): m is FileItem => m.kind === 'file'), ...items.filter((m): m is LinkItem => m.kind === 'link')];
+  return [
+    ...items.filter((m): m is FileItem => m.kind === 'file'),
+    ...items.filter((m): m is LinkItem => m.kind === 'link'),
+    ...items.filter((m): m is LibraryItem => m.kind === 'library'),
+  ];
 }
 
 /** Photos without alt text. Videos are left out: most platforms don't take a description for them. */
@@ -157,6 +167,11 @@ function Tile({
               <LinkIcon className="size-3" /> Link
             </span>
           )}
+          {item.kind === 'library' && (
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[11px] text-muted-foreground shadow-sm">
+              <LibraryIcon className="size-3" /> Library
+            </span>
+          )}
           {progress !== undefined && (
             <div className="absolute inset-x-0 bottom-0 bg-background/80 px-2 py-1.5" role="status" aria-label={`${name}: ${progress === 'fetch' ? 'fetching' : `${Math.round(progress * 100)}% uploaded`}`}>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -198,6 +213,7 @@ export function MediaEditor({
   onChange,
   onAddFiles,
   onAddLink,
+  onAddLibrary,
   onRemove,
   removed,
   removedCount,
@@ -209,6 +225,7 @@ export function MediaEditor({
   onChange: (items: MediaItem[]) => void;
   onAddFiles: (files: FileList | null) => void;
   onAddLink: (url: string) => void;
+  onAddLibrary: (items: LibraryMedia[]) => void;
   onRemove: (key: string) => void;
   /** The newest removal, which Undo brings back; removals only reach the server on Save. */
   removed: MediaItem | null;
@@ -216,6 +233,7 @@ export function MediaEditor({
   onUndo: () => void;
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [link, setLink] = useState('');
   const [linkError, setLinkError] = useState<string | null>(null);
   const sensors = useSensors(
@@ -303,6 +321,9 @@ export function MediaEditor({
               <ImagePlusIcon /> Add photo or video
             </span>
           </label>
+          <Button type="button" variant="outline" onClick={() => setLibraryOpen(true)} disabled={disabled}>
+            <LibraryIcon /> Choose from library
+          </Button>
           {!linkOpen && (
             <Button type="button" variant="outline" onClick={() => setLinkOpen(true)} disabled={disabled}>
               <LinkIcon /> Add from a link
@@ -313,6 +334,7 @@ export function MediaEditor({
           </span>
         </div>
       )}
+      {libraryOpen && <MediaPicker room={MAX_MEDIA - items.length} onPick={onAddLibrary} onClose={() => setLibraryOpen(false)} />}
       {room && linkOpen && (
         <div className="grid gap-2">
           <div className="flex gap-2">

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import {
   MediaEditor,
   fileProgress,
+  libraryItem,
   linkLooksLikeVideo,
   linkProblem,
   missingAltCount,
@@ -23,6 +24,13 @@ describe('media rules', () => {
   it('sends new files before links, as the server stores them', () => {
     const items = [link('l1'), savedItem(photo(1)), file('f1'), link('l2'), file('f2')];
     expect(newItemsInUploadOrder(items).map((m) => m.key)).toEqual(['f1', 'f2', 'l1', 'l2']);
+  });
+
+  it('sends library items last, after files and links', () => {
+    const fromLibrary = libraryItem({ id: 7, url: '/uploads/7.jpg', media_type: 'image', name: 'a.jpg', alt_text: 'a cat', size_bytes: 10, created_at: '2026-01-01' });
+    const items = [fromLibrary, link('l1'), savedItem(photo(1)), file('f1')];
+    expect(newItemsInUploadOrder(items).map((m) => m.kind)).toEqual(['file', 'link', 'library']);
+    expect(fromLibrary.altText).toBe('a cat');
   });
 
   it('counts photos without alt text, not videos', () => {
@@ -67,6 +75,7 @@ function Harness({ initial }: { initial: MediaItem[] }) {
       onChange={setItems}
       onAddFiles={() => {}}
       onAddLink={(url) => setItems((l) => [...l, link(`l${l.length}`, url)])}
+      onAddLibrary={() => {}}
       onRemove={(key) => setItems((l) => l.filter((m) => m.key !== key))}
       removed={null}
       removedCount={0}
@@ -120,6 +129,7 @@ describe('media editor', () => {
         onChange={() => {}}
         onAddFiles={() => {}}
         onAddLink={() => {}}
+        onAddLibrary={() => {}}
         onRemove={() => {}}
         removed={savedItem(photo(2))}
         removedCount={2}

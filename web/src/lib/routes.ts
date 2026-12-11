@@ -5,6 +5,7 @@
 export const SPA_PATHS = new Set([
   '/dashboard',
   '/feeds',
+  '/media',
   '/settings',
   '/accounts',
   '/analytics',

@@ -273,8 +273,8 @@ lib/ai.js            The composer's AI assistant (Assist button): write/rewrite/
                      rate-limited per user (`aiAssistLimiter`); post text is never logged (only an `ai_assist` product event
                      with the mode). UI: web/src/components/composer/ai-assist.tsx (suggestion first, "Use it" replaces the
                      caption). No MCP tool on purpose: an MCP client is already an LLM. Tests: tests/ai.test.js.
-lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 15 MCP tools
-                     (list_accounts/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
+lib/mcpServer.js     createMcpServer({baseUrl, token, localFiles}) — the one place all 16 MCP tools
+                     (list_accounts/list_media_library/list_posts/create_post/update_post/duplicate_post/delete_post/add_post_media/
                      remove_post_media/get_analytics_summary/list_feeds/list_feed_items/refresh_feed/follow_feed/list_feed_rules/save_feed_rule) are defined, each a thin call against
                      Postcaster's own REST API. Media items take a `url` (sent on as media_urls: the
                      server downloads it via lib/remoteMedia.js, which refuses private/loopback
@@ -465,8 +465,20 @@ These aren't enforced by a linter — follow them by hand so the codebase doesn'
   helpers in `lib/posting-schedule.ts`), Admin -> Settings sets the timezone, the composer has an "Add to queue" mode (new posts only;
   shows each channel's next free slot via `lib/slots.ts`, `usePostingSlots` keyed under `['posts', ...]` so `refreshDashboard` reloads it),
   and the Day/Week calendar draws free slots as dashed "+ Add" blocks (`cal-slot`; Month doesn't) that open the composer on that channel and time.
-- Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft on the same channel
-  (text, platform options, its own media copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat, one channel only).
+- Duplicating: `POST /api/v1/posts/:id/duplicate` copies a post of any status into a plain draft (text, its own media
+  copies via `lib/postMedia.js` `cloneMedia`; no schedule/repeat). No body = the same channel with every platform option.
+  `social_account_ids` makes a draft on each of those channels, any platform (N>1 answers `{crosspost_group_id, posts}`
+  like a create; another channel keeps only its own platform's `platform_options`). The React app asks which channels
+  first (`components/duplicate-dialog.tsx`, opened from the dashboard's `duplicate()`), and one draft then opens in the composer.
+- Media library (migration 038, `media_library`, `lib/mediaLibrary.js`, `routes/mediaLibrary.js` at `/api/v1/media-library`,
+  everyone reads, editors write; React page `/media`, "Choose from library" in the composer via `components/media-picker.tsx`):
+  every file a post uploads or fetches is also kept here as its OWN copy (`addFilesToLibrary`), because post media is deleted
+  by the 30-day cleanup and with its post. Attaching is `library_media_ids` on `POST /api/v1/posts` and
+  `POST /api/v1/posts/:id/media` (also MCP `media: [{library_id}]`): each id is copied again onto the post
+  (`copyLibraryItems`), so a library item and a post never share a file, and reused items are not added to the library
+  twice. Order on the wire is files, then links, then library items (alt_texts follow it); `newItemsInUploadOrder` in
+  `composer/media.tsx` mirrors that. Library files are never auto-deleted (only the Remove button), so they count toward
+  storage in Admin -> Overview.
 - Outbound webhooks: `lib/webhooks.js` `deliverWebhooks(userId, event, data)` — fired (not awaited) from
   `scheduler.js` on `post.published` / `post.failed`. Each POST carries `X-Postfalcon-Event` and
   `X-Postfalcon-Signature: sha256=<hmac-sha256 of the raw body with the endpoint secret>`, 8s timeout, no retry.

@@ -8,6 +8,7 @@ import { api, apiUpload, errorMessage } from '@/lib/api';
 import { PLATFORM_CHAR_LIMITS, platformName, refreshDashboard, type Post, type PostMedia } from '@/lib/posts';
 import { postLength } from '@/lib/post-text';
 import type { SocialAccount } from '@/lib/platforms';
+import type { LibraryMedia } from '@/lib/media-library';
 import { QUICK_PICK_HOUR, quickPickDate, scheduleSummary, timeLabel, timeOptions, toDateValue, toTimeValue, type QuickPick } from '@/lib/schedule';
 import { useConfirm } from '@/components/confirm';
 import { AccountAvatar } from '@/components/account-avatar';
@@ -26,11 +27,14 @@ import {
   fileProgress,
   isVideo,
   itemUrl,
+  libraryItem,
   linkLooksLikeVideo,
   newItemsInUploadOrder,
   orderToSave,
   savedItem,
   type FileItem,
+  type LibraryItem,
+  type LinkItem,
   type MediaItem,
   type NewItem,
   type UploadProgress,
@@ -189,7 +193,7 @@ export function Composer({
     youtubePublishProblem(youtube, { shown: youtubeShown, publishing, hasVideo }) ||
     lemmyPublishProblem(lemmy, { shown: lemmyShown, publishing, content }) ||
     blueskyPublishProblem(
-      items.map((m) => ({ video: isVideo(m), bytes: m.kind === 'file' ? m.file.size : null, seconds: m.kind === 'file' ? m.duration : null })),
+      items.map((m) => ({ video: isVideo(m), bytes: m.kind === 'file' ? m.file.size : m.kind === 'library' ? m.media.size_bytes : null, seconds: m.kind === 'file' ? m.duration : null })),
       picked.some((a) => a.platform === 'bluesky')
     );
 
@@ -261,6 +265,14 @@ export function Composer({
     setItems((list) => [...list, { key: crypto.randomUUID(), kind: 'link', url, altText: '', video: linkLooksLikeVideo(url) }]);
   };
 
+  const addLibrary = (picked: LibraryMedia[]) => {
+    const room = MAX_MEDIA - items.length;
+    if (picked.length > room) toast.warning(`You can attach up to ${MAX_MEDIA} files per post.`);
+    if (room <= 0) return;
+    touch();
+    setItems((list) => [...list, ...picked.slice(0, room).map(libraryItem)]);
+  };
+
   const changeItems = (next: MediaItem[]) => {
     touch();
     setItems(next);
@@ -287,15 +299,17 @@ export function Composer({
     const fresh = newItemsInUploadOrder(items);
     const files = fresh.filter((m): m is FileItem => m.kind === 'file');
     files.forEach((m) => body.append('media', m.file));
-    const links = fresh.filter((m) => m.kind === 'link');
+    const links = fresh.filter((m): m is LinkItem => m.kind === 'link');
     if (links.length) body.set('media_urls', JSON.stringify(links.map((m) => m.url)));
+    const fromLibrary = fresh.filter((m): m is LibraryItem => m.kind === 'library');
+    if (fromLibrary.length) body.set('library_media_ids', JSON.stringify(fromLibrary.map((m) => m.media.id)));
     body.set('alt_texts', JSON.stringify(fresh.map((m) => m.altText.trim())));
     const sizes = files.map((m) => m.file.size);
     const show = (fraction: number) => {
       const parts = fileProgress(sizes, fraction);
       const next: UploadProgress = {};
       files.forEach((m, i) => (next[m.key] = parts[i]));
-      links.forEach((m) => (next[m.key] = fraction >= 1 ? 'fetch' : 0));
+      [...links, ...fromLibrary].forEach((m) => (next[m.key] = fraction >= 1 ? 'fetch' : 0));
       setProgress(next);
     };
     show(0);
@@ -570,6 +584,7 @@ export function Composer({
                   onChange={changeItems}
                   onAddFiles={addFiles}
                   onAddLink={addLink}
+                  onAddLibrary={addLibrary}
                   onRemove={removeItem}
                   removed={trash.at(-1)?.item ?? null}
                   removedCount={trash.length}
